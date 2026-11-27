@@ -1,0 +1,11 @@
+{
+  "name": "all-spark-workbench",
+  "version": "0.1.0",
+  "description": "The All Spark — Language Architecture & Combinatorial Connection Workbench (client-side demo)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}
