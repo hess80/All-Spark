@@ -1,562 +1,371 @@
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js';
 import {
-  CLASS_ORDER, CLASS_META, CHANNEL_SPECS, PRESETS,
-  formatInt, formatCompact, computeNetworkStats, channelPairCapacity
+  CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
+  channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes
 } from './model.js';
 
 const $ = (id) => document.getElementById(id);
+const el = (tag, cls = '', text = '') => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+};
 
 const state = {
-  counts: { ...PRESETS['60k'].counts },
-  maxCounts: { ...PRESETS['60k'].maxSlider },
-  selectedSource: 'adjective',
-  selectedTarget: 'noun',
-  matrixMode: 'possible',
-  activeLayers: Object.fromEntries(CLASS_ORDER.map((c) => [c, true])),
-  pulsesEnabled: true,
-  sparsityPercent1000: 42,
-  order: 3,
-  subspaceDim: 128
+  preset: 'sample',
+  counts: { ...PRESETS.sample.counts },
+  src: 'adjective',
+  tgt: 'noun',
+  matrixMode: 'raw',
+  word: '',
+  graphFilter: 'all',
+  layers: Object.fromEntries(CLASS_ORDER.map((c) => [c, true]))
 };
 
-const BTN_ON = 'bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30';
-const BTN_OFF = 'bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-slate-500 hover:text-white';
-const BTN_BASE = 'px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer';
-const MATRIX_ON = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 cursor-pointer transition';
-const MATRIX_OFF = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 cursor-pointer transition';
+const BTN = 'px-3 py-1.5 rounded-lg text-xs font-medium border transition ';
+const ON = BTN + 'bg-sky-500/20 text-sky-200 border-sky-400/40';
+const OFF = BTN + 'bg-slate-800/90 text-slate-300 border-slate-700 hover:border-slate-500';
+const label = (c) => CLASS_META[c].label;
+const stats = () => computeNetworkStats(state.counts);
+const matrixCount = (s, t) => (state.matrixMode === 'raw' ? channelPairCapacity(state.counts, s, t) : channelSample(channelKey(s, t)));
 
-let lastStats = null;
-
-function currentStats() {
-  return computeNetworkStats(state.counts, state);
+function renderPresets() {
+  const box = $('preset-buttons');
+  box.replaceChildren();
+  for (const [id, p] of Object.entries(PRESETS)) {
+    const b = el('button', state.preset === id ? ON : OFF, p.name);
+    b.type = 'button';
+    b.addEventListener('click', () => { state.preset = id; state.counts = { ...p.counts }; renderAll(); });
+    box.append(b);
+  }
 }
 
-// ---------- Controls ----------
-function renderClassControls() {
-  const grid = $('class-controls-grid');
-  grid.innerHTML = '';
+function renderKpis() {
+  const d = DATASET;
+  const s = stats();
+  const compat = d.connections.filter((c) => c.compatible).length;
+  const items = [
+    ['m distinct words', formatInt(d.m), `${formatInt(d.memberships)} class memberships · ${d.multiRole.length} multi-role`],
+    ['n classes', String(CLASS_ORDER.length), '25 directed channels'],
+    ['Documented connections', formatInt(d.connections.length), `${compat} compatible · ${d.connections.length - compat} strained`],
+    [`Raw pairs N(N−1), N=${formatInt(s.N)}`, formatCompact(s.totalNetworkPairs), state.preset === 'sample' ? 'capacity of the sample pool' : 'capacity of the reference pool']
+  ];
+  const box = $('kpis');
+  box.replaceChildren();
+  for (const [k, v, sub] of items) {
+    const c = el('div', 'rounded-xl bg-[#0d1322] border border-slate-800 p-3');
+    c.append(el('div', 'text-[11px] uppercase tracking-wide text-slate-400', k), el('div', 'text-xl font-bold text-white font-mono-num', v), el('div', 'text-[11px] text-slate-500', sub));
+    box.append(c);
+  }
+}
 
+function renderControls() {
+  const box = $('class-controls');
+  box.replaceChildren();
+  const max = PRESETS[state.preset].maxSlider;
   for (const cls of CLASS_ORDER) {
-    const meta = CLASS_META[cls];
-    const val = state.counts[cls];
-    const maxVal = state.maxCounts[cls];
-
-    const card = document.createElement('div');
-    card.className = 'rounded-xl bg-[#090d16] border border-slate-800 p-3.5 space-y-2.5';
-    card.style.borderTopWidth = '3px';
-    card.style.borderTopColor = meta.color;
-    card.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <label for="num-${cls}" class="text-xs font-semibold text-white flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full" style="background:${meta.color}"></span>${meta.shortLabel}
-        </label>
-        <input id="num-${cls}" type="number" min="1" max="${maxVal * 2}" step="50" value="${val}"
-          class="w-24 px-2 py-1 text-right text-xs font-mono-num bg-slate-900 text-white border border-slate-700 rounded-md focus:outline-none focus:border-sky-400" />
-      </div>
-      <input id="slider-${cls}" type="range" min="1" max="${maxVal}" step="${cls === 'stopword' ? 5 : 100}" value="${Math.min(val, maxVal)}" class="spark-slider" />
-      <div class="text-[11px] text-slate-400 leading-snug">${meta.roleNote}</div>`;
-    grid.appendChild(card);
-
-    const sliderEl = card.querySelector(`#slider-${cls}`);
-    const numEl = card.querySelector(`#num-${cls}`);
-
-    sliderEl.addEventListener('input', (e) => {
-      const next = Math.max(1, parseInt(e.target.value, 10) || 1);
-      state.counts[cls] = next;
-      numEl.value = String(next);
-      syncPresetHighlight(null);
-      updateAll();
-    });
-
-    numEl.addEventListener('change', (e) => {
-      const parsed = parseInt(e.target.value, 10);
-      const next = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-      state.counts[cls] = next;
-      if (next > state.maxCounts[cls]) {
-        state.maxCounts[cls] = Math.ceil(next * 1.25);
-        sliderEl.max = String(state.maxCounts[cls]);
-      }
-      sliderEl.value = String(next);
-      numEl.value = String(next);
-      syncPresetHighlight(null);
-      updateAll();
-    });
+    const row = el('div');
+    const head = el('div', 'flex items-center justify-between gap-2 mb-1 text-xs');
+    const name = el('span', 'font-semibold', label(cls));
+    name.style.color = CLASS_META[cls].color;
+    const num = el('input', 'w-24 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-right font-mono-num');
+    num.type = 'number'; num.min = 0; num.value = state.counts[cls];
+    const slider = el('input', 'spark-slider');
+    slider.type = 'range'; slider.min = 0; slider.max = Math.max(max[cls], state.counts[cls]); slider.value = state.counts[cls];
+    const set = (v) => { state.counts[cls] = Math.max(0, Math.round(Number(v) || 0)); renderDerived(); };
+    slider.addEventListener('input', (e) => { num.value = e.target.value; set(e.target.value); });
+    num.addEventListener('change', (e) => { slider.max = Math.max(slider.max, e.target.value); slider.value = e.target.value; set(e.target.value); });
+    head.append(name, num);
+    row.append(head, slider);
+    box.append(row);
   }
 }
 
-function syncPresetHighlight(activeKey) {
-  for (const key of Object.keys(PRESETS)) {
-    $(`preset-${key}`).className = `preset-btn ${BTN_BASE} ${key === activeKey ? BTN_ON : BTN_OFF}`;
-  }
-}
-
-function applyPreset(key) {
-  state.counts = { ...PRESETS[key].counts };
-  state.maxCounts = { ...PRESETS[key].maxSlider };
-  renderClassControls();
-  syncPresetHighlight(key);
-  updateAll();
-}
-
-// ---------- Table ----------
-function renderAllSparkTable(stats) {
-  const tbody = $('all-spark-tbody');
-  tbody.innerHTML = '';
-  let sumWithin = 0, sumCross = 0, sumOut = 0;
-
+function renderTable() {
+  const s = stats();
+  const body = $('class-table');
+  body.replaceChildren();
   for (const cls of CLASS_ORDER) {
-    const meta = CLASS_META[cls];
-    const r = stats.perClass[cls];
-    sumWithin += r.within;
-    sumCross += r.crossOut;
-    sumOut += r.totalOut;
-
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-800/40 transition-colors';
-    tr.innerHTML = `
-      <td class="py-3 px-3.5">
-        <div class="flex items-center gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${meta.color}"></span>
-          <div>
-            <div class="font-semibold text-white">${meta.label}</div>
-            <div class="text-[11px] font-mono-num text-slate-400">${meta.sampleWord}</div>
-          </div>
-        </div>
-      </td>
-      <td class="py-3 px-3.5 text-right font-mono-num font-medium text-slate-200">${formatInt(r.ni)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-slate-300">${formatInt(r.within)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-slate-300">${formatInt(r.crossOut)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num font-semibold text-white">${formatInt(r.totalOut)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num">
-        <div class="inline-flex items-center gap-2 justify-end">
-          <div class="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
-            <div class="h-full rounded-full" style="width:${Math.min(100, r.share).toFixed(1)}%; background:${meta.color}"></div>
-          </div>
-          <span class="text-slate-200">${r.share.toFixed(1)}%</span>
-        </div>
-      </td>`;
-    tbody.appendChild(tr);
+    const p = s.perClass[cls];
+    const tr = el('tr', 'border-t border-slate-800');
+    const name = el('td', 'py-1.5', label(cls));
+    name.style.color = CLASS_META[cls].color;
+    tr.append(name, el('td', 'text-right font-mono-num', formatInt(p.ni)), el('td', 'text-right font-mono-num', formatInt(p.totalOut)), el('td', 'text-right font-mono-num', p.share.toFixed(1) + '%'));
+    body.append(tr);
   }
-
-  $('all-spark-tfoot').innerHTML = `
-    <tr>
-      <td class="py-3 px-3.5 text-white">Network Total (N)</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-sky-300">${formatInt(stats.N)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-slate-200">${formatInt(sumWithin)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-slate-200">${formatInt(sumCross)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-emerald-300">${formatInt(sumOut)}</td>
-      <td class="py-3 px-3.5 text-right font-mono-num text-slate-200">100.0%</td>
-    </tr>`;
 }
 
-// ---------- Matrix & inspector ----------
-function matrixValue(src, tgt, stats) {
-  const raw = channelPairCapacity(state.counts, src, tgt);
-  return state.matrixMode === 'active' ? Math.round(raw * stats.realizedDensity) : raw;
+function select(src, tgt) {
+  state.src = src; state.tgt = tgt;
+  renderMatrix(); renderInspector(); drawGraph();
 }
 
-function renderChannelMatrix(stats) {
-  const container = $('channel-matrix-grid');
-  container.innerHTML = '';
-
-  let maxVal = 1;
-  for (const s of CLASS_ORDER) for (const t of CLASS_ORDER) maxVal = Math.max(maxVal, matrixValue(s, t, stats));
-
-  const header = document.createElement('div');
-  header.className = 'grid grid-cols-6 gap-1.5 items-center text-[11px] font-mono-num text-slate-400';
-  header.innerHTML = '<div class="px-1.5 py-1 text-slate-500">SRC \\ TGT</div>' +
-    CLASS_ORDER.map((t) => `<div class="px-1.5 py-1 text-center font-semibold truncate" style="color:${CLASS_META[t].color}">${CLASS_META[t].shortLabel}</div>`).join('');
-  container.appendChild(header);
-
-  for (const src of CLASS_ORDER) {
-    const sMeta = CLASS_META[src];
-    const row = document.createElement('div');
-    row.className = 'grid grid-cols-6 gap-1.5 items-center';
-
-    const label = document.createElement('div');
-    label.className = 'px-1.5 py-2 text-[11px] font-mono-num font-semibold truncate flex items-center gap-1.5';
-    label.style.color = sMeta.color;
-    label.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${sMeta.color}"></span>${sMeta.shortLabel}`;
-    row.appendChild(label);
-
-    for (const tgt of CLASS_ORDER) {
-      const spec = CHANNEL_SPECS[`${src}_to_${tgt}`];
-      const val = matrixValue(src, tgt, stats);
-      const selected = state.selectedSource === src && state.selectedTarget === tgt;
-      const ratio = val > 0 ? Math.log10(val + 1) / Math.log10(maxVal + 1) : 0;
-      const alpha = Math.max(0.06, Math.min(0.42, ratio * 0.42));
-
-      const cell = document.createElement('button');
+function renderMatrix() {
+  $('btn-matrix-raw').className = state.matrixMode === 'raw' ? ON : OFF;
+  $('btn-matrix-doc').className = state.matrixMode === 'doc' ? ON : OFF;
+  $('btn-matrix-raw').textContent = 'Raw capacity';
+  $('btn-matrix-doc').textContent = 'Documented pairs';
+  $('matrix-note').textContent = state.matrixMode === 'raw'
+    ? 'Raw capacity nₐ×n_b for the current class sizes. Click a cell to inspect the connection.'
+    : 'Documented sample pairs per channel: ✓ compatible, ✗ strained. Click a cell to inspect.';
+  const m = $('matrix');
+  m.replaceChildren(el('div'));
+  for (const t of CLASS_ORDER) { const h = el('div', 'text-[10px] text-center font-semibold uppercase', CLASS_META[t].shortLabel); h.style.color = CLASS_META[t].color; m.append(h); }
+  for (const s of CLASS_ORDER) {
+    const h = el('div', 'text-[10px] font-semibold uppercase self-center', CLASS_META[s].shortLabel);
+    h.style.color = CLASS_META[s].color;
+    m.append(h);
+    for (const t of CLASS_ORDER) {
+      const v = matrixCount(s, t);
+      const sel = s === state.src && t === state.tgt;
+      const cell = el('button', 'rounded-lg border p-2 text-center text-[11px] font-mono-num transition hover:brightness-125 ' + (sel ? 'ring-2 ring-sky-400' : ''));
       cell.type = 'button';
-      cell.className = 'w-full py-2 px-1 rounded-lg border text-center font-mono-num transition cursor-pointer flex flex-col items-center justify-center ' +
-        (selected ? 'border-sky-400 ring-2 ring-sky-400/40 text-white font-semibold' : 'border-slate-800 hover:border-slate-600 text-slate-200');
-      cell.style.backgroundColor = selected ? 'rgba(56, 189, 248, 0.24)' : `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
-      cell.title = `${src} → ${tgt}: ${formatInt(val)} (${spec.pair})`;
-      cell.innerHTML = `<span class="text-[11px] leading-tight">${formatCompact(val)}</span>
-        <span class="text-[9px] text-slate-400 truncate max-w-full mt-0.5">${spec.pair.replace(/\s/g, '')}</span>`;
-
-      cell.addEventListener('click', () => {
-        state.selectedSource = src;
-        state.selectedTarget = tgt;
-        state.activeLayers[src] = true;
-        state.activeLayers[tgt] = true;
-        renderLayerToggles();
-        renderChannelMatrix(lastStats);
-        renderChannelInspector(lastStats);
-      });
-      row.appendChild(cell);
+      cell.style.background = CLASS_META[s].bgSoft;
+      cell.style.borderColor = CLASS_META[s].borderSoft;
+      cell.textContent = state.matrixMode === 'raw' ? formatCompact(v) : `${v.compatible.length}✓ ${v.strained.length}✗`;
+      cell.title = `${label(s)} → ${label(t)}`;
+      cell.addEventListener('click', () => select(s, t));
+      m.append(cell);
     }
-    container.appendChild(row);
   }
 }
 
-function renderChannelInspector(stats) {
-  const { selectedSource: s, selectedTarget: t } = state;
-  const spec = CHANNEL_SPECS[`${s}_to_${t}`];
-  const rawCap = channelPairCapacity(state.counts, s, t);
-  const activeCap = Math.round(rawCap * stats.realizedDensity);
-
-  $('inspector-channel-title').textContent = `${s} → ${t}`;
-  $('inspector-relation-badge').textContent = spec.kind;
-  $('inspector-sample-pair').textContent = spec.pair;
-  $('inspector-pair-count').textContent = state.matrixMode === 'active'
-    ? `${formatInt(activeCap)} active (of ${formatCompact(rawCap)})`
-    : `${formatInt(rawCap)} pairs`;
-  $('inspector-channel-desc').textContent = spec.desc;
-  $('canvas-active-channel-label').textContent = `Focus: ${s} → ${t} (${spec.pair})`;
+function wordChip(w, onClick) {
+  const info = DATASET.words.get(w);
+  const multi = info && info.classes.size > 1;
+  const b = el('button', 'px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800/70 hover:border-sky-400 text-[11px]', multi ? `${w} ◆` : w);
+  b.type = 'button';
+  b.addEventListener('click', onClick || (() => showWord(w, true)));
+  return b;
 }
 
-function renderLayerToggles() {
-  const container = $('layer-toggles');
-  container.innerHTML = '';
+function pairRow(c, perspective) {
+  const row = el('div', 'rounded-lg border p-2 text-xs ' + (c.compatible ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'));
+  const top = el('div', 'flex flex-wrap items-center gap-1.5');
+  top.append(wordChip(c.a), el('span', 'text-slate-500', '→'), wordChip(c.b));
+  if (perspective) top.append(el('span', 'text-[10px] text-slate-500 ml-1', `${CLASS_META[c.src].shortLabel} → ${CLASS_META[c.tgt].shortLabel}`));
+  if (!c.compatible) top.append(el('span', 'ml-auto text-[10px] uppercase tracking-wide text-rose-300', MISMATCH_TYPES[c.mismatch]));
+  row.append(top, el('div', 'text-slate-400 mt-1', c.note));
+  return row;
+}
+
+function renderInspector() {
+  const key = channelKey(state.src, state.tgt);
+  const ch = CHANNELS[key];
+  const { compatible, strained } = channelSample(key);
+  const cov = channelCoverage(key);
+  const box = $('inspector');
+  box.replaceChildren();
+  const h = el('h2', 'text-sm font-bold text-white');
+  h.append(el('span', '', label(state.src)), el('span', 'text-slate-500 mx-2', '→'), el('span', '', label(state.tgt)));
+  const sub = el('div', 'text-xs text-slate-400 mt-1', `${RELATIONS[ch.relation]} · ${ch.meaning}`);
+  const facts = el('div', 'grid grid-cols-2 md:grid-cols-4 gap-2 my-3 text-xs');
+  for (const [k, v] of [
+    ['Raw capacity (current sizes)', formatInt(channelPairCapacity(state.counts, state.src, state.tgt))],
+    ['Possible in sample', formatInt(cov.possible)],
+    ['Documented compatible', String(cov.compatible)],
+    ['Documented strained', String(cov.strained)]
+  ]) {
+    const f = el('div', 'rounded-lg bg-slate-900/70 border border-slate-800 p-2');
+    f.append(el('div', 'text-[10px] uppercase text-slate-400', k), el('div', 'font-mono-num text-white', v));
+    facts.append(f);
+  }
+  const cols = el('div', 'grid md:grid-cols-2 gap-4');
+  const mk = (title, color, list) => {
+    const c = el('div', 'space-y-2');
+    c.append(el('div', `text-[11px] font-semibold uppercase ${color}`, `${title} (${list.length})`));
+    list.forEach((p) => c.append(pairRow(p)));
+    return c;
+  };
+  cols.append(mk('Compatible pairs', 'text-emerald-300', compatible), mk('Strained pairs and why', 'text-rose-300', strained));
+  const inv = new Set(); [...compatible, ...strained].forEach((c) => { inv.add(c.a); inv.add(c.b); });
+  box.append(h, sub, facts, cols);
+  box.append(el('div', 'text-[11px] text-slate-500 mt-3', `Same raw capacity treats every pair alike; the lists above are the curated part of this channel (${inv.size} distinct words).`));
+}
+
+function showWord(w, scroll) {
+  state.word = w;
+  $('word-search').value = w;
+  const box = $('word-detail');
+  box.replaceChildren();
+  const info = DATASET.words.get(w.toLowerCase().trim());
+  if (!info) { if (w) box.append(el('div', 'text-slate-500', 'Not in the sample dataset.')); return; }
+  const head = el('div', 'flex flex-wrap items-center gap-2 mb-2');
+  head.append(el('span', 'text-base font-bold text-white', info.word));
+  for (const c of CLASS_ORDER) if (info.classes.has(c)) {
+    const t = el('span', 'px-2 py-0.5 rounded-full border text-[10px]', CLASS_META[c].shortLabel);
+    t.style.color = CLASS_META[c].color; t.style.borderColor = CLASS_META[c].borderSoft; t.style.background = CLASS_META[c].bgSoft;
+    head.append(t);
+  }
+  box.append(head);
+  box.append(el('div', 'text-slate-400 mb-2', `${info.out.length} outgoing · ${info.in.length} incoming connections${info.classes.size > 1 ? ' · multi-role in this dataset' : ''}`));
+  const notes = senseNotes(info.word);
+  if (notes) {
+    const n = el('div', 'rounded-lg bg-slate-900/70 border border-slate-800 p-2 mb-3 space-y-0.5');
+    n.append(el('div', 'text-[10px] uppercase text-slate-400', 'Roles and senses'));
+    for (const [c, t] of Object.entries(notes)) n.append(el('div', 'text-slate-300', `${CLASS_META[c].shortLabel}: ${t}`));
+    box.append(n);
+  }
+  const sec = (t, list) => {
+    if (!list.length) return;
+    box.append(el('div', 'text-[11px] font-semibold uppercase text-slate-400 mt-3 mb-1', t));
+    const g = el('div', 'space-y-2');
+    list.forEach((c) => g.append(pairRow(c, true)));
+    box.append(g);
+  };
+  sec('Outgoing', info.out);
+  sec('Incoming', info.in);
+  if (scroll) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function renderMembers() {
+  const box = $('members');
+  box.replaceChildren();
   for (const cls of CLASS_ORDER) {
-    const meta = CLASS_META[cls];
-    const active = state.activeLayers[cls];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer flex items-center gap-1.5 ' +
-      (active ? 'text-white' : 'bg-slate-900/70 text-slate-500 border-slate-800 hover:text-slate-300');
-    if (active) {
-      btn.style.backgroundColor = meta.bgSoft;
-      btn.style.borderColor = meta.borderSoft;
-    }
-    btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${active ? meta.color : '#475569'}"></span>${meta.shortLabel}`;
-    btn.addEventListener('click', () => {
-      state.activeLayers[cls] = !state.activeLayers[cls];
-      renderLayerToggles();
-    });
-    container.appendChild(btn);
+    const sec = el('div');
+    const h = el('div', 'text-[11px] font-semibold uppercase mb-1', `${label(cls)} (${DATASET.counts[cls]})`);
+    h.style.color = CLASS_META[cls].color;
+    const chips = el('div', 'flex flex-wrap gap-1');
+    DATASET.members[cls].forEach((w) => chips.append(wordChip(w)));
+    sec.append(h, chips);
+    box.append(sec);
   }
 }
 
-function setMatrixMode(mode) {
-  state.matrixMode = mode;
-  $('matrix-mode-badge').textContent = mode === 'possible' ? 'View: Possible Links (n_A × n_B)' : 'View: Est. Realized Edges';
-  $('btn-matrix-possible').className = mode === 'possible' ? MATRIX_ON : MATRIX_OFF;
-  $('btn-matrix-active').className = mode === 'active' ? MATRIX_ON : MATRIX_OFF;
-  updateAll();
-}
-
-// ---------- KPIs ----------
-function updateKPIsAndScaling(stats) {
-  const noun = stats.perClass.noun;
-  const nounShare = stats.N > 0 ? (noun.ni / stats.N) * 100 : 0;
-  const nounLinkShare = stats.totalNetworkPairs > 0 ? (noun.totalOut / stats.totalNetworkPairs) * 100 : 0;
-
-  $('kpi-total-words').textContent = formatInt(stats.N);
-  $('kpi-noun-share').textContent = `Nouns hold ${nounShare.toFixed(1)}% of lexical pool`;
-  $('kpi-total-pairs').textContent = formatInt(stats.totalNetworkPairs);
-  $('kpi-noun-out').textContent = formatInt(noun.totalOut);
-  $('kpi-noun-link-share').textContent = `${nounLinkShare.toFixed(1)}% of all directed word links`;
-
-  const paramsT = stats.estimatedParams / 1e12;
-  $('kpi-param-scale').textContent = paramsT >= 1 ? `${paramsT.toFixed(2)}T params` : `${(stats.estimatedParams / 1e9).toFixed(1)}B params`;
-  const densityStr = `${(stats.realizedDensity * 100).toFixed(4)}%`;
-  $('kpi-sparsity-note').textContent = `Active syntactic/semantic density: ${densityStr}`;
-
-  $('val-sparsity').textContent = densityStr;
-  $('val-order').textContent = `Order ${state.order} (${state.order}-hop interaction)`;
-  $('val-width').textContent = `${state.subspaceDim}d subspace`;
-  $('param-readout-pill').textContent = paramsT >= 1
-    ? `~${paramsT.toFixed(2)} Trillion Parameters`
-    : `~${(stats.estimatedParams / 1e9).toFixed(0)} Billion Parameters`;
-  $('metric-realized-edges').textContent = formatInt(stats.realizedEdges);
-  $('metric-candidate-space').textContent = `${formatCompact(stats.totalNetworkPairs)} pairs`;
-
-  const el = $('metric-trillion-status');
-  const base = 'ml-1.5 font-mono-num font-semibold ';
-  if (paramsT >= 1.8 && paramsT <= 3.5) {
-    el.textContent = 'In 2T–3T Target Band';
-    el.className = base + 'text-emerald-300';
-  } else if (paramsT < 1.8) {
-    el.textContent = `Sub-2T Regime (${paramsT.toFixed(2)}T)`;
-    el.className = base + 'text-sky-300';
-  } else {
-    el.textContent = `Super-3T Regime (${paramsT.toFixed(2)}T)`;
-    el.className = base + 'text-amber-300';
+function renderCoverage() {
+  const body = $('coverage');
+  body.replaceChildren();
+  const maxDoc = Math.max(...Object.keys(CHANNELS).map((k) => { const c = channelCoverage(k); return c.compatible + c.strained; }));
+  for (const k of Object.keys(CHANNELS)) {
+    const [s, t] = k.split('_to_');
+    const c = channelCoverage(k);
+    const tr = el('tr', 'border-t border-slate-800 cursor-pointer hover:bg-slate-800/40');
+    tr.addEventListener('click', () => { select(s, t); $('inspector').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    const bar = el('div', 'flex h-2 rounded overflow-hidden bg-slate-800');
+    const g = el('div', 'bg-emerald-400'); g.style.width = (c.compatible / maxDoc) * 100 + '%';
+    const r = el('div', 'bg-rose-400'); r.style.width = (c.strained / maxDoc) * 100 + '%';
+    bar.append(g, r);
+    const cell = el('td', 'px-2'); cell.append(bar);
+    tr.append(el('td', 'py-1.5', `${CLASS_META[s].shortLabel} → ${CLASS_META[t].shortLabel}`), el('td', 'text-right font-mono-num', formatInt(c.possible)), el('td', 'text-right font-mono-num text-emerald-300', c.compatible), el('td', 'text-right font-mono-num text-rose-300', c.strained), cell);
+    body.append(tr);
   }
 }
 
-// ---------- Canvas graph ----------
-const canvas = $('spark-graph-canvas');
+// ---------- Graph ----------
+const canvas = $('graph');
 const ctx = canvas.getContext('2d');
+const nodes = {};
+let W = 0, H = 0, dragging = null, moved = false;
 
-const DEFAULT_POSITIONS = {
-  stopword: { x: 0.17, y: 0.26 },
-  noun: { x: 0.50, y: 0.22 },
-  verb: { x: 0.82, y: 0.36 },
-  adjective: { x: 0.72, y: 0.78 },
-  adverb: { x: 0.28, y: 0.76 }
-};
-
-const graphNodes = {};
-for (const cls of CLASS_ORDER) {
-  graphNodes[cls] = { nx: DEFAULT_POSITIONS[cls].x, ny: DEFAULT_POSITIONS[cls].y, px: 0, py: 0, r: 30 };
-}
-
-let draggingNodeId = null;
-let pulsePhase = 0;
-
-function resetGraphPositions() {
-  for (const cls of CLASS_ORDER) {
-    graphNodes[cls].nx = DEFAULT_POSITIONS[cls].x;
-    graphNodes[cls].ny = DEFAULT_POSITIONS[cls].y;
-  }
+function layoutNodes() {
+  CLASS_ORDER.forEach((c, i) => {
+    const a = (i / CLASS_ORDER.length) * Math.PI * 2 - Math.PI / 2;
+    nodes[c] = { x: W / 2 + Math.cos(a) * W * 0.32, y: H / 2 + Math.sin(a) * H * 0.34 };
+  });
 }
 
 function resizeCanvas() {
-  const rect = canvas.parentElement.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  const r = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  canvas.width = W * dpr; canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  layoutNodes();
 }
 
-function getCanvasPoint(evt) {
-  const rect = canvas.getBoundingClientRect();
-  const src = evt.touches && evt.touches.length ? evt.touches[0] : evt;
-  return { x: src.clientX - rect.left, y: src.clientY - rect.top };
-}
+const radius = (c) => 18 + Math.sqrt(DATASET.counts[c]) * 2.2;
+const pt = (e) => { const r = canvas.getBoundingClientRect(); const p = e.touches ? e.touches[0] || e.changedTouches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };
+const hit = (p) => CLASS_ORDER.find((c) => Math.hypot(p.x - nodes[c].x, p.y - nodes[c].y) <= radius(c));
 
-function handlePointerDown(evt) {
-  const pt = getCanvasPoint(evt);
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  for (const cls of CLASS_ORDER) {
-    const n = graphNodes[cls];
-    if (Math.hypot(pt.x - n.nx * w, pt.y - n.ny * h) <= n.r + 10) {
-      draggingNodeId = cls;
-      break;
-    }
-  }
-}
-
-function handlePointerMove(evt) {
-  if (!draggingNodeId) return;
-  const pt = getCanvasPoint(evt);
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  const x = Math.max(64, Math.min(w - 64, pt.x));
-  const y = Math.max(56, Math.min(h - 56, pt.y));
-  graphNodes[draggingNodeId].nx = x / Math.max(1, w);
-  graphNodes[draggingNodeId].ny = y / Math.max(1, h);
-}
-
-canvas.addEventListener('mousedown', handlePointerDown);
-window.addEventListener('mousemove', handlePointerMove);
-window.addEventListener('mouseup', () => { draggingNodeId = null; });
-canvas.addEventListener('touchstart', handlePointerDown, { passive: true });
-window.addEventListener('touchmove', (e) => {
-  if (draggingNodeId) {
-    e.preventDefault();
-    handlePointerMove(e);
-  }
-}, { passive: false });
-window.addEventListener('touchend', () => { draggingNodeId = null; });
-
-function drawCurvedDirectedEdge(x1, y1, x2, y2, r1, r2, o) {
-  const dx = x2 - x1, dy = y2 - y1;
-  const dist = Math.hypot(dx, dy) || 1;
-  const ux = dx / dist, uy = dy / dist;
-  const nx = -uy, ny = ux;
-  const curveOffset = o.curveDir * 28;
-
-  const sx = x1 + ux * r1, sy = y1 + uy * r1;
-  const ex = x2 - ux * (r2 + 5), ey = y2 - uy * (r2 + 5);
-  const cx = (sx + ex) / 2 + nx * curveOffset;
-  const cy = (sy + ey) / 2 + ny * curveOffset;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(sx, sy);
-  ctx.quadraticCurveTo(cx, cy, ex, ey);
-  ctx.strokeStyle = o.strokeColor;
-  ctx.lineWidth = o.lineWidth;
-  ctx.stroke();
-
-  const tx = ex - cx, ty = ey - cy;
-  const tl = Math.hypot(tx, ty) || 1;
-  const tux = tx / tl, tuy = ty / tl;
-  const head = o.isFocused ? 9 : 6.5;
-  ctx.beginPath();
-  ctx.moveTo(ex, ey);
-  ctx.lineTo(ex - head * (tux * 0.86 + tuy * 0.5), ey - head * (tuy * 0.86 - tux * 0.5));
-  ctx.lineTo(ex - head * (tux * 0.86 - tuy * 0.5), ey - head * (tuy * 0.86 + tux * 0.5));
-  ctx.closePath();
-  ctx.fillStyle = o.strokeColor;
-  ctx.fill();
-
-  if (state.pulsesEnabled && o.pulseAlpha > 0.05) {
-    const t = (pulsePhase + o.phaseOffset) % 1;
-    const it = 1 - t;
-    const px = it * it * sx + 2 * it * t * cx + t * t * ex;
-    const py = it * it * sy + 2 * it * t * cy + t * t * ey;
-    ctx.beginPath();
-    ctx.arc(px, py, o.isFocused ? 4 : 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = o.pulseColor;
-    ctx.globalAlpha = o.pulseAlpha;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  if (o.label) {
-    const lx = 0.25 * sx + 0.5 * cx + 0.25 * ex;
-    const ly = 0.25 * sy + 0.5 * cy + 0.25 * ey;
-    ctx.font = '600 10.5px "JetBrains Mono", monospace';
-    const tw = ctx.measureText(o.label).width;
-    ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
-    ctx.fillRect(lx - tw / 2 - 5, ly - 9, tw + 10, 17);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(lx - tw / 2 - 5, ly - 9, tw + 10, 17);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(o.label, lx, ly);
-  }
-  ctx.restore();
-}
-
-function renderGraphFrame() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  ctx.clearRect(0, 0, w, h);
-
-  ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
-  ctx.lineWidth = 1;
-  for (let gx = 0; gx < w; gx += 36) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
-  for (let gy = 0; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
-
-  for (const cls of CLASS_ORDER) {
-    const n = graphNodes[cls];
-    const scale = Math.log10(state.counts[cls] + 10) / Math.log10(400010);
-    n.r = 24 + Math.max(0, Math.min(1, scale)) * 18;
-    n.px = n.nx * w;
-    n.py = n.ny * h;
-  }
-
-  const focusedKey = `${state.selectedSource}_to_${state.selectedTarget}`;
-  let edgeIdx = 0;
-  for (const src of CLASS_ORDER) {
-    if (!state.activeLayers[src]) continue;
-    for (const tgt of CLASS_ORDER) {
-      if (!state.activeLayers[tgt] || src === tgt) continue;
-      const key = `${src}_to_${tgt}`;
-      const isFocused = key === focusedKey;
-      const touches = src === state.selectedSource || tgt === state.selectedTarget;
-
-      let o = { strokeColor: 'rgba(100, 116, 139, 0.22)', lineWidth: 1.1, pulseAlpha: 0.25, pulseColor: CLASS_META[src].color, label: null };
-      if (isFocused) o = { strokeColor: '#38bdf8', lineWidth: 3, pulseAlpha: 0.95, pulseColor: '#7dd3fc', label: CHANNEL_SPECS[key].pair };
-      else if (touches) o = { ...o, strokeColor: 'rgba(148, 163, 184, 0.45)', lineWidth: 1.6, pulseAlpha: 0.5 };
-
-      drawCurvedDirectedEdge(
-        graphNodes[src].px, graphNodes[src].py, graphNodes[tgt].px, graphNodes[tgt].py,
-        graphNodes[src].r, graphNodes[tgt].r,
-        { ...o, curveDir: CLASS_ORDER.indexOf(src) < CLASS_ORDER.indexOf(tgt) ? 1 : -1, phaseOffset: (edgeIdx * 0.13) % 1, isFocused }
-      );
-      edgeIdx++;
-    }
-  }
-
-  if (state.selectedSource === state.selectedTarget && state.activeLayers[state.selectedSource]) {
-    const n = graphNodes[state.selectedSource];
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(n.px, n.py - n.r - 12, 12, 0.2 * Math.PI, 0.8 * Math.PI);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-    ctx.font = '600 10.5px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.fillText(`self: ${CHANNEL_SPECS[focusedKey].pair}`, n.px, n.py - n.r - 28);
-    ctx.restore();
-  }
-
-  for (const cls of CLASS_ORDER) {
-    const meta = CLASS_META[cls];
-    const n = graphNodes[cls];
-    const active = state.activeLayers[cls];
-    const focus = cls === state.selectedSource || cls === state.selectedTarget;
-
-    ctx.save();
-    ctx.globalAlpha = active ? 1 : 0.35;
-    if (active && focus) {
-      ctx.beginPath();
-      ctx.arc(n.px, n.py, n.r + 7, 0, Math.PI * 2);
-      ctx.fillStyle = meta.bgSoft;
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
-    ctx.lineWidth = focus ? 3 : 2;
-    ctx.strokeStyle = meta.color;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 11px Inter, sans-serif';
-    ctx.fillText(meta.shortLabel, n.px, n.py - 5);
-    ctx.fillStyle = meta.color;
-    ctx.font = '600 10px "JetBrains Mono", monospace';
-    ctx.fillText(formatCompact(state.counts[cls]), n.px, n.py + 8);
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '500 10px "JetBrains Mono", monospace';
-    ctx.fillText(`out: ${formatCompact(lastStats.perClass[cls].totalOut)}`, n.px, n.py + n.r + 13);
-    ctx.restore();
-  }
-
-  if (state.pulsesEnabled) pulsePhase = (pulsePhase + 0.0055) % 1;
-  requestAnimationFrame(renderGraphFrame);
-}
-
-// ---------- Wiring ----------
-function updateAll() {
-  const stats = currentStats();
-  lastStats = stats;
-  updateKPIsAndScaling(stats);
-  renderAllSparkTable(stats);
-  renderChannelMatrix(stats);
-  renderChannelInspector(stats);
-}
-
-for (const key of Object.keys(PRESETS)) $(`preset-${key}`).addEventListener('click', () => applyPreset(key));
-$('btn-matrix-possible').addEventListener('click', () => setMatrixMode('possible'));
-$('btn-matrix-active').addEventListener('click', () => setMatrixMode('active'));
-$('btn-toggle-pulse').addEventListener('click', (e) => {
-  state.pulsesEnabled = !state.pulsesEnabled;
-  e.currentTarget.textContent = state.pulsesEnabled ? 'Flow Pulses: ON' : 'Flow Pulses: OFF';
+canvas.addEventListener('pointerdown', (e) => { const c = hit(pt(e)); if (c) { dragging = c; moved = false; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const p = pt(e); moved = true;
+  nodes[dragging].x = Math.min(W - 20, Math.max(20, p.x)); nodes[dragging].y = Math.min(H - 20, Math.max(20, p.y));
+  drawGraph();
 });
-$('btn-reset-graph').addEventListener('click', resetGraphPositions);
+canvas.addEventListener('pointerup', () => {
+  if (dragging && !moved) {
+    if (pickSource) { pickSource = false; select(state.src, dragging); } else { pickSource = true; state.src = dragging; renderMatrix(); renderInspector(); }
+    drawGraph();
+  }
+  dragging = null;
+});
+let pickSource = false;
 
-$('slider-sparsity').addEventListener('input', (e) => { state.sparsityPercent1000 = parseInt(e.target.value, 10) || 1; updateAll(); });
-$('slider-order').addEventListener('input', (e) => { state.order = parseInt(e.target.value, 10) || 1; updateAll(); });
-$('slider-width').addEventListener('input', (e) => { state.subspaceDim = parseInt(e.target.value, 10) || 32; updateAll(); });
+function visible(s, t) {
+  if (!state.layers[s] || !state.layers[t]) return false;
+  if (state.graphFilter === 'selected') return s === state.src && t === state.tgt;
+  if (state.graphFilter === 'from') return s === state.src;
+  if (state.graphFilter === 'into') return t === state.tgt;
+  return true;
+}
 
-window.addEventListener('resize', resizeCanvas);
+function edge(s, t, w, color, bend) {
+  const a = nodes[s], b = nodes[t];
+  ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.beginPath();
+  if (s === t) {
+    const r = radius(s);
+    ctx.arc(a.x, a.y - r - 8, 10, 0, Math.PI * 2);
+  } else {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const cx = mx - (dy / len) * bend, cy = my + (dx / len) * bend;
+    ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+  }
+  ctx.stroke();
+}
 
-renderClassControls();
-renderLayerToggles();
-syncPresetHighlight('60k');
-setMatrixMode('possible');
+function drawGraph() {
+  ctx.clearRect(0, 0, W, H);
+  for (const s of CLASS_ORDER) for (const t of CLASS_ORDER) {
+    if (!visible(s, t)) continue;
+    const key = channelKey(s, t);
+    const n = channelSample(key).compatible.length;
+    const focused = s === state.src && t === state.tgt;
+    edge(s, t, 0.6 + Math.log2(1 + n) * 0.9, focused ? '#38bdf8' : CLASS_META[s].color + '55', 22);
+  }
+  for (const c of CLASS_ORDER) {
+    if (!state.layers[c]) continue;
+    const n = nodes[c], m = CLASS_META[c];
+    ctx.beginPath(); ctx.arc(n.x, n.y, radius(c), 0, Math.PI * 2);
+    ctx.fillStyle = m.bgSoft; ctx.fill();
+    ctx.lineWidth = c === state.src || c === state.tgt ? 3 : 1.5;
+    ctx.strokeStyle = c === state.src ? '#38bdf8' : c === state.tgt ? '#fbbf24' : m.color;
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center'; ctx.font = '600 11px Inter, sans-serif';
+    ctx.fillText(m.shortLabel, n.x, n.y - 2);
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px JetBrains Mono, monospace';
+    ctx.fillText(`${DATASET.counts[c]} words`, n.x, n.y + 11);
+  }
+  const { compatible, strained } = channelSample(channelKey(state.src, state.tgt));
+  $('graph-caption').textContent = `Focused edge: ${label(state.src)} → ${label(state.tgt)} · ${compatible.length} compatible · ${strained.length} strained (documented)`;
+}
+
+function renderLayers() {
+  const box = $('layer-toggles');
+  box.replaceChildren();
+  for (const c of CLASS_ORDER) {
+    const b = el('button', (state.layers[c] ? ON : OFF) + ' !px-2 !py-1', CLASS_META[c].shortLabel);
+    b.type = 'button';
+    b.addEventListener('click', () => { state.layers[c] = !state.layers[c]; renderLayers(); drawGraph(); });
+    box.append(b);
+  }
+}
+
+function renderDerived() { renderKpis(); renderTable(); renderMatrix(); renderInspector(); }
+function renderAll() { renderPresets(); renderControls(); renderDerived(); }
+
+$('btn-matrix-raw').addEventListener('click', () => { state.matrixMode = 'raw'; renderMatrix(); });
+$('btn-matrix-doc').addEventListener('click', () => { state.matrixMode = 'doc'; renderMatrix(); });
+$('graph-filter').addEventListener('change', (e) => { state.graphFilter = e.target.value; drawGraph(); });
+$('word-search').addEventListener('input', (e) => showWord(e.target.value));
+const dl = $('word-list');
+[...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
+window.addEventListener('resize', () => { resizeCanvas(); drawGraph(); });
+
+renderAll(); renderMembers(); renderCoverage(); renderLayers(); showWord('light');
 resizeCanvas();
-requestAnimationFrame(renderGraphFrame);
+drawGraph();

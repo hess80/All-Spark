@@ -3,202 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The All Spark — Language Architecture &amp; Combinatorial Connection Workbench</title>
+  <title>All Spark — m words, n classes, knowledge connections</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="src/styles.css" />
 </head>
-<body class="min-h-screen bg-[#090d16] text-slate-100 selection:bg-sky-500/30 selection:text-sky-200">
+<body class="min-h-screen bg-[#090d16] text-slate-100">
   <header class="border-b border-slate-800/90 bg-[#0d1322]/95 backdrop-blur sticky top-0 z-30">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div class="flex items-start sm:items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 via-indigo-500/20 to-emerald-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
-          </svg>
-        </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">The All Spark — Language Architecture &amp; Combinatorial Connection Workbench</h1>
-            <span class="px-2 py-0.5 text-[11px] font-mono-num font-medium rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">RESEARCH PROTOTYPE</span>
-          </div>
-          <p class="text-xs text-slate-400 mt-0.5">Combinatorial word-class scaling, 25 directed channels, dynamic information flow, and multi-trillion-parameter representational analysis</p>
-        </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-white">All Spark <span class="text-slate-400 font-normal">— m words · n classes · knowledge connections</span></h1>
+        <p class="text-xs text-slate-400 mt-0.5">Inspect the dataset: which words sit in which class, and which directed connections they take part in.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mr-1">Lexicon Presets:</span>
-        <button type="button" id="preset-60k">60k All Spark Baseline</button>
-        <button type="button" id="preset-25k">Core Working Lexicon (~25k)</button>
-        <button type="button" id="preset-500k">Unabridged Lexicon Scale (~500k)</button>
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Word pool:</span>
+        <div id="preset-buttons" class="flex flex-wrap gap-2"></div>
       </div>
     </div>
   </header>
 
   <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <section aria-label="Network Summary Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-      <div class="rounded-2xl bg-[#0f172a] border border-slate-800 p-4">
-        <div class="flex items-center justify-between text-xs text-slate-400"><span>Active Lexicon Pool (N)</span><span class="font-mono-num text-sky-400">Σ n_i</span></div>
-        <div id="kpi-total-words" class="mt-1.5 text-2xl font-bold font-mono-num text-white"></div>
-        <p id="kpi-noun-share" class="mt-1 text-xs text-slate-400"></p>
-      </div>
-      <div class="rounded-2xl bg-[#0f172a] border border-slate-800 p-4">
-        <div class="flex items-center justify-between text-xs text-slate-400"><span>Total Directed Word Pairs</span><span class="font-mono-num text-emerald-400">N(N − 1)</span></div>
-        <div id="kpi-total-pairs" class="mt-1.5 text-2xl font-bold font-mono-num text-emerald-300"></div>
-        <p class="mt-1 text-xs text-slate-400">Across 25 directed class-to-class channels</p>
-      </div>
-      <div class="rounded-2xl bg-[#0f172a] border border-slate-800 p-4">
-        <div class="flex items-center justify-between text-xs text-slate-400"><span>Noun Outgoing Capacity</span><span class="font-mono-num text-amber-400">n_noun(N − 1)</span></div>
-        <div id="kpi-noun-out" class="mt-1.5 text-2xl font-bold font-mono-num text-amber-300"></div>
-        <p id="kpi-noun-link-share" class="mt-1 text-xs text-slate-400"></p>
-      </div>
-      <div class="rounded-2xl bg-[#0f172a] border border-slate-800 p-4">
-        <div class="flex items-center justify-between text-xs text-slate-400"><span>Estimated Tensor / Parameter Space</span><span class="font-mono-num text-indigo-400">Multi-Order Scale</span></div>
-        <div id="kpi-param-scale" class="mt-1.5 text-2xl font-bold font-mono-num text-indigo-300"></div>
-        <p id="kpi-sparsity-note" class="mt-1 text-xs text-slate-400"></p>
-      </div>
-    </section>
+    <details class="rounded-2xl bg-[#0d1322] border border-slate-700/80 p-4">
+      <summary class="cursor-pointer text-sm font-semibold text-slate-200">Data &amp; assumptions</summary>
+      <ul class="mt-3 text-xs text-slate-300 space-y-1.5 list-disc pl-5 leading-relaxed">
+        <li><b>m words, n = 5 classes.</b> Classes: function words, nouns, verbs, adjectives, adverbs. A word joins a class when it appears in that class's slot of a connection, so one surface form can hold several classes (multi-role, marked ◆).</li>
+        <li><b>Connections</b> are directed: <code>source class → target class</code>, 25 channels in all. Each channel lists curated word pairs, marked <span class="text-emerald-300">compatible</span> or <span class="text-rose-300">strained</span> with a reason (grammar, selectional restriction, collocation, semantics, context, derivation, order).</li>
+        <li><b>Raw capacity</b> is pure counting: N = Σnᵢ, total directed pairs N(N−1), class out-links nᵢ(N−1), channel A→B = nₐ×n_b (nₐ(nₐ−1) within a class). Capacity says what <em>could</em> be paired, not what reads naturally.</li>
+        <li><b>The sample is hand-curated and small, not exhaustive.</b> Documented counts are lower bounds; no percentages or scores are invented. Words are surface forms, not lemmas. The 25k/60k/500k pools only drive the raw capacity calculator.</li>
+      </ul>
+    </details>
 
-    <section aria-label="Combinatorial Class Calculator and All Spark Table" class="rounded-2xl bg-[#0f172a] border border-slate-800 p-5 sm:p-6 space-y-6">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-slate-800/80 pb-4">
-        <div>
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">Module 01 • Combinatorial Scaling Engine</span>
-          <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Combinatorial Class Calculator &amp; All Spark Table</h2>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1">Adjust word counts per class to inspect exact quadratic link volume <span class="font-mono-num text-slate-300">n_i(n_i − 1)</span> within each class and <span class="font-mono-num text-slate-300">n_i(N − 1)</span> outgoing across the lexicon.</p>
-        </div>
-        <div class="text-xs font-mono-num bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-slate-300 shrink-0">Formula: <span class="text-sky-300">C_out(n_i) = n_i × (N − 1)</span></div>
-      </div>
+    <section id="kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></section>
 
-      <div id="class-controls-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
-
-      <div class="overflow-x-auto rounded-xl border border-slate-800">
-        <table class="w-full text-left border-collapse text-xs sm:text-sm">
-          <thead>
-            <tr class="bg-slate-900/95 text-slate-300 border-b border-slate-800">
-              <th class="py-3 px-3.5 font-semibold">Word Class</th>
-              <th class="py-3 px-3.5 font-semibold text-right">Word Count (n_i)</th>
-              <th class="py-3 px-3.5 font-semibold text-right">Within-Class Links<br><span class="text-[11px] font-normal text-slate-400 font-mono-num">n_i(n_i − 1)</span></th>
-              <th class="py-3 px-3.5 font-semibold text-right">Cross-Class Outgoing<br><span class="text-[11px] font-normal text-slate-400 font-mono-num">n_i(N − n_i)</span></th>
-              <th class="py-3 px-3.5 font-semibold text-right">Total Outgoing Links<br><span class="text-[11px] font-normal text-slate-400 font-mono-num">n_i(N − 1)</span></th>
-              <th class="py-3 px-3.5 font-semibold text-right">Share of Links</th>
-            </tr>
-          </thead>
-          <tbody id="all-spark-tbody" class="divide-y divide-slate-800/80 bg-[#0b1120]"></tbody>
-          <tfoot id="all-spark-tfoot" class="bg-slate-900/90 border-t-2 border-slate-700 font-semibold text-white"></tfoot>
-        </table>
-      </div>
-    </section>
-
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-      <section aria-label="25 Directed Word-Class Channel Matrix" class="xl:col-span-5 rounded-2xl bg-[#0f172a] border border-slate-800 p-5 sm:p-6 flex flex-col justify-between space-y-5">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Module 02 • 25 Directed Channels</span>
-            <span id="matrix-mode-badge" class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">View: Possible Links (n_A × n_B)</span>
-          </div>
-          <h2 class="text-lg font-bold text-white">5×5 Directed Channel Matrix</h2>
-          <p class="text-xs text-slate-400 leading-relaxed">Rows are <strong class="text-slate-200">Source Class</strong> and columns are <strong class="text-slate-200">Target Class</strong> (<span class="font-mono-num text-sky-300">source → target</span>). Click any cell to inspect its relation type, sample word pair, and highlight its flow pathway in the graph.</p>
-          <div class="pt-1 flex flex-wrap items-center gap-2">
-            <button type="button" id="btn-matrix-possible">Combinatorial Pairs (n_A × n_B)</button>
-            <button type="button" id="btn-matrix-active">Est. Realized Edges</button>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto"><div id="channel-matrix-grid" class="min-w-[440px] space-y-1.5"></div></div>
-
-        <div class="rounded-xl bg-[#090d16] border border-sky-500/35 p-4 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400"></span>
-              <span id="inspector-channel-title" class="text-sm font-bold font-mono-num text-white"></span>
-            </div>
-            <span id="inspector-relation-badge" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30"></span>
-          </div>
-          <div class="grid grid-cols-2 gap-3 text-xs pt-1">
-            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400 text-[11px]">Sample Word Pair</div>
-              <div id="inspector-sample-pair" class="font-mono-num text-sm font-semibold text-sky-300 mt-0.5"></div>
-            </div>
-            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400 text-[11px]">Directed Pair Volume</div>
-              <div id="inspector-pair-count" class="font-mono-num text-sm font-semibold text-emerald-300 mt-0.5"></div>
-            </div>
-          </div>
-          <p id="inspector-channel-desc" class="text-xs text-slate-400 leading-relaxed"></p>
-        </div>
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <section class="lg:col-span-2 rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+        <h2 class="text-sm font-bold text-white mb-1">Classes &amp; raw capacity</h2>
+        <p class="text-[11px] text-slate-400 mb-3">Adjust nᵢ to see raw capacity change. The sample preset uses the real counts from the dataset.</p>
+        <div id="class-controls" class="space-y-4"></div>
+        <div class="overflow-x-auto mt-4"><table class="w-full text-xs"><thead class="text-slate-400"><tr><th class="text-left py-1">Class</th><th class="text-right">nᵢ</th><th class="text-right">Out-links nᵢ(N−1)</th><th class="text-right">Share</th></tr></thead><tbody id="class-table"></tbody></table></div>
       </section>
 
-      <section aria-label="Interactive Knowledge Graph and Information Flow Simulator" class="xl:col-span-7 rounded-2xl bg-[#0f172a] border border-slate-800 p-5 sm:p-6 flex flex-col justify-between space-y-5">
-        <div class="space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">Module 03 • Information Flow &amp; Knowledge Graph</span>
-              <h2 class="text-lg font-bold text-white mt-0.5">Dynamic Flow Graph &amp; Parameter Complexity Simulator</h2>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btn-toggle-pulse" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 hover:bg-indigo-500/30 transition cursor-pointer">Flow Pulses: ON</button>
-              <button type="button" id="btn-reset-graph" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition cursor-pointer">Reset Nodes</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mr-1">Flow Layers:</span>
-            <div id="layer-toggles" class="flex flex-wrap gap-1.5"></div>
-          </div>
+      <section class="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h2 class="text-sm font-bold text-white">Connection matrix (source → target)</h2>
+          <div class="flex gap-2"><button id="btn-matrix-raw" type="button"></button><button id="btn-matrix-doc" type="button"></button></div>
         </div>
-
-        <div class="relative w-full h-[390px] sm:h-[430px] rounded-xl bg-[#070b14] border border-slate-800 overflow-hidden">
-          <canvas id="spark-graph-canvas" class="graph-canvas"></canvas>
-          <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2 text-[11px] bg-slate-950/80 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-800/90 text-slate-300">
-            <span>Drag nodes to inspect topology</span>
-            <span class="text-slate-600">•</span>
-            <span id="canvas-active-channel-label" class="font-mono-num text-sky-300"></span>
-          </div>
-          <div class="pointer-events-none absolute bottom-3 right-3 text-[11px] font-mono-num bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-800/90 text-slate-400">Node radius scales with log(n_i)</div>
-        </div>
-
-        <div class="rounded-xl bg-[#090d16] border border-slate-800 p-4 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-semibold text-white">Multi-Trillion-Parameter Scaling &amp; Sparsity Inspector</h3>
-              <p class="text-xs text-slate-400">Explore how multi-hop interaction order, embedding/head width, and lexical edge sparsity scale raw word pairs into multi-trillion-parameter spaces (e.g., ~2–3T parameters).</p>
-            </div>
-            <div id="param-readout-pill" class="px-3 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-xs font-mono-num text-indigo-200 shrink-0"></div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-            <div class="space-y-1.5">
-              <div class="flex justify-between text-xs"><label for="slider-sparsity" class="text-slate-300 font-medium">Realized Edge Density</label><span id="val-sparsity" class="font-mono-num text-emerald-300"></span></div>
-              <input id="slider-sparsity" type="range" min="1" max="100" value="42" class="spark-slider" />
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono-num"><span>Ultra-sparse (0.0001%)</span><span>Dense (0.01%)</span></div>
-            </div>
-            <div class="space-y-1.5">
-              <div class="flex justify-between text-xs"><label for="slider-order" class="text-slate-300 font-medium">Relational Hop / Context Order</label><span id="val-order" class="font-mono-num text-sky-300"></span></div>
-              <input id="slider-order" type="range" min="1" max="5" step="1" value="3" class="spark-slider" />
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono-num"><span>1st-order pairs</span><span>5th-order tensor</span></div>
-            </div>
-            <div class="space-y-1.5">
-              <div class="flex justify-between text-xs"><label for="slider-width" class="text-slate-300 font-medium">Subspace / Head Projection Scale</label><span id="val-width" class="font-mono-num text-amber-300"></span></div>
-              <input id="slider-width" type="range" min="32" max="512" step="32" value="128" class="spark-slider" />
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono-num"><span>32d</span><span>512d</span></div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80 text-xs">
-            <div><span class="text-slate-400">Est. Realized Lexical Edges:</span><span id="metric-realized-edges" class="ml-1.5 font-mono-num font-semibold text-emerald-300"></span></div>
-            <div><span class="text-slate-400">Combinatorial Candidate Space:</span><span id="metric-candidate-space" class="ml-1.5 font-mono-num font-semibold text-slate-200"></span></div>
-            <div><span class="text-slate-400">2T–3T Regime Alignment:</span><span id="metric-trillion-status" class="ml-1.5 font-mono-num font-semibold text-indigo-300"></span></div>
-          </div>
-        </div>
+        <p id="matrix-note" class="text-[11px] text-slate-400 mb-3"></p>
+        <div class="overflow-x-auto"><div id="matrix" class="grid gap-1.5 min-w-[420px]" style="grid-template-columns: 70px repeat(5, minmax(0, 1fr));"></div></div>
       </section>
     </div>
 
-    <footer class="rounded-2xl bg-[#0d1322] border border-slate-800/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
-      <div><strong class="text-slate-200">The All Spark Research Workbench:</strong> Models lexical pool sizes <span class="font-mono-num text-slate-300">n_i</span>, directed pair capacity <span class="font-mono-num text-slate-300">n_i(N − 1)</span>, 25 cross-class channels, and multi-trillion-parameter representational scaling.</div>
-      <div class="font-mono-num text-[11px] text-slate-500 shrink-0">Client-Side Simulation</div>
-    </footer>
-  </main>
+    <section id="inspector" class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5"></section>
 
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+        <h2 class="text-sm font-bold text-white mb-1">Word explorer</h2>
+        <p class="text-[11px] text-slate-400 mb-3">Search any word in the dataset to trace its classes and connections.</p>
+        <input id="word-search" list="word-list" autocomplete="off" placeholder="e.g. light, fast, rely…" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-sky-400" />
+        <datalist id="word-list"></datalist>
+        <div id="word-detail" class="mt-4 text-xs"></div>
+      </section>
+      <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+        <h2 class="text-sm font-bold text-white mb-1">Class members</h2>
+        <p class="text-[11px] text-slate-400 mb-3">Words per class in the dataset. ◆ = word holds more than one class. Click a word to trace it.</p>
+        <div id="members" class="space-y-3"></div>
+      </section>
+    </div>
+
+    <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+      <h2 class="text-sm font-bold text-white mb-1">Raw capacity vs documented pairs</h2>
+      <p class="text-[11px] text-slate-400 mb-3">Per channel in the sample dataset: possible pairs (nₐ×n_b) against documented compatible and strained pairs. Documented counts are lower bounds, so the bars show how much of each channel has been curated, not a measured rate.</p>
+      <div class="overflow-x-auto"><table class="w-full text-xs min-w-[560px]"><thead class="text-slate-400"><tr><th class="text-left py-1">Channel</th><th class="text-right">Possible</th><th class="text-right">Compatible</th><th class="text-right">Strained</th><th class="w-40"></th></tr></thead><tbody id="coverage"></tbody></table></div>
+    </section>
+
+    <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">Connection graph</h2>
+          <p id="graph-caption" class="text-[11px] text-slate-400"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="graph-filter" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-200">
+            <option value="all">All channels</option><option value="selected">Selected channel only</option><option value="from">From source class</option><option value="into">Into target class</option>
+          </select>
+          <div id="layer-toggles" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      <div class="relative h-[420px] rounded-xl bg-[#070a12] border border-slate-800 overflow-hidden"><canvas id="graph" class="graph-canvas"></canvas></div>
+      <p class="text-[11px] text-slate-500 mt-2">Click a class to set the source, then another to set the target. Drag to move. Edge width scales with the log of documented compatible pairs.</p>
+    </section>
+  </main>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -1,23 +1,33 @@
-# The All Spark — Combinatorial Connection Workbench
+# All Spark
 
-Client-side demo: word-class pool sizing, exact directed-link combinatorics (`n_i(N − 1)`), a 5×5 channel matrix, a draggable canvas flow graph, and a multi-trillion-parameter scaling estimator.
+A client-side workbench for inspecting **m words**, **n classes** and the **directed knowledge connections** between them. Static site: no build step, works on GitHub Pages.
+
+## Run
 
 ```bash
-npm start      # http://localhost:8080 (PORT=... to change)
-npm test       # unit tests for the calculation model
+npm start        # serves http://localhost:8080 (PORT=... to change)
+npm test         # data-integrity and counting tests
 ```
 
-No dependencies to install (Node 18+). Tailwind and fonts load from CDNs, so the browser needs internet access.
+On GitHub Pages: Settings → Pages → Deploy from branch `main`, `/` (root).
 
-## Layout
+## Data model (`src/data.js`)
 
-- `src/model.js` — word classes, 25 channel specs, presets, and pure calculations (tested)
-- `src/main.js` — UI rendering, canvas graph, event wiring
-- `index.html`, `src/styles.css` — shell and styles
-- `server.js` — tiny static server
+- **n = 5 classes:** function words, nouns, verbs, adjectives, adverbs.
+- **25 channels**, one per directed `source class → target class` (including same-class).
+- Each channel: `{ relation, meaning, pairs }`. A pair is `[a, b, 'ok', note]` (compatible) or `[a, b, <mismatchType>, reason]` (strained). Mismatch types: grammar, selectional, collocation, semantic, context, derivation, order.
+- **m words are derived** (`buildDataset` in `src/model.js`): a word belongs to the class of the slot it appears in, so one surface form can hold several classes (multi-role, e.g. *light*, *fast*, *so*, *water*). `SENSE_NOTES` adds per-class sense notes for some words.
 
-## Parameter model
+## What the UI shows
 
-`params = 2.4T × 3.4^(order−3) × (dim/128) × (N/60k)^0.58 × (0.65 + 0.35·density/0.0042%)`
+- KPIs: m, n, memberships, documented connections, raw N(N−1).
+- Raw capacity calculator: N = Σnᵢ, class out-links nᵢ(N−1), channel A→B = nₐ×n_b (nₐ(nₐ−1) within a class). Presets: the sample dataset, plus 25k/60k/500k reference pools (raw capacity only).
+- 5×5 matrix toggling raw capacity and documented compatible/strained counts; channel inspector with compatible and strained pairs and reasons.
+- Word explorer and class members: roles, senses, incoming and outgoing connections per word.
+- Coverage table (possible vs documented pairs per channel) and a connection graph with channel filters and class layers.
 
-The 60k preset at order 3 / 128d / 0.0042% density yields 2.40T. This is a heuristic illustration, not a measured model size.
+## Assumptions
+
+- The sample is **hand-curated and small, not exhaustive**; documented counts are lower bounds, not measured rates. No scores or percentages are invented.
+- Words are surface forms, not lemmas; judgments are curated English usage notes.
+- Raw capacity counts what could be paired; it does not imply usability.

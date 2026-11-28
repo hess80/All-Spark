@@ -61,3 +61,5 @@ canvas.graph-canvas {
 }
 
 canvas.graph-canvas:active { cursor: grabbing; }
+
+main section { min-width: 0; }
