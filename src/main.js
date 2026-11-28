@@ -49,7 +49,8 @@ function renderKpis() {
     ['m distinct words', formatInt(d.m), `${formatInt(d.memberships)} class memberships · ${d.multiRole.length} multi-role`],
     ['n classes', String(CLASS_ORDER.length), '25 directed channels'],
     ['Documented connections', formatInt(d.connections.length), `${compat} compatible · ${d.connections.length - compat} strained`],
-    [`Raw pairs N(N−1), N=${formatInt(s.N)}`, formatCompact(s.totalNetworkPairs), state.preset === 'sample' ? 'capacity of the sample pool' : 'capacity of the reference pool']
+    [`Directed pairs N(N−1)`, formatCompact(s.totalNetworkPairs), `N = ${formatInt(s.N)} words · ${formatInt(s.totalNetworkPairs)} pairs`],
+    ['Noun out-links nₙ(N−1)', formatCompact(s.perClass.noun.totalOut), `${s.perClass.noun.share.toFixed(1)}% of all directed pairs`]
   ];
   const box = $('kpis');
   box.replaceChildren();
@@ -86,12 +87,40 @@ function renderTable() {
   const s = stats();
   const body = $('class-table');
   body.replaceChildren();
+  let within = 0, cross = 0;
   for (const cls of CLASS_ORDER) {
     const p = s.perClass[cls];
+    within += p.within; cross += p.crossOut;
     const tr = el('tr', 'border-t border-slate-800');
     const name = el('td', 'py-1.5', label(cls));
     name.style.color = CLASS_META[cls].color;
-    tr.append(name, el('td', 'text-right font-mono-num', formatInt(p.ni)), el('td', 'text-right font-mono-num', formatInt(p.totalOut)), el('td', 'text-right font-mono-num', p.share.toFixed(1) + '%'));
+    tr.append(name);
+    for (const v of [formatInt(p.ni), formatCompact(p.within), formatCompact(p.crossOut), formatCompact(p.totalOut), p.share.toFixed(1) + '%']) tr.append(el('td', 'text-right font-mono-num', v));
+    body.append(tr);
+  }
+  const foot = $('class-foot');
+  foot.replaceChildren();
+  const tr = el('tr');
+  tr.append(el('td', 'py-1.5', 'Total'));
+  for (const v of [formatInt(s.N), formatCompact(within), formatCompact(cross), formatCompact(s.totalNetworkPairs), '100%']) tr.append(el('td', 'text-right font-mono-num', v));
+  foot.append(tr);
+}
+
+function renderLadder() {
+  const body = $('ladder');
+  body.replaceChildren();
+  const rows = Object.entries(PRESETS).map(([id, p]) => [id, p, computeNetworkStats(p.counts)]);
+  const maxLog = Math.log10(Math.max(...rows.map((r) => r[2].totalNetworkPairs)));
+  for (const [id, p, st] of rows) {
+    const tr = el('tr', 'border-t border-slate-800 cursor-pointer hover:bg-slate-800/40' + (state.preset === id ? ' bg-sky-500/10' : ''));
+    tr.addEventListener('click', () => { state.preset = id; state.counts = { ...p.counts }; renderAll(); });
+    const bar = el('div', 'h-2 rounded bg-emerald-400');
+    bar.style.width = Math.max(2, (Math.log10(st.totalNetworkPairs) / maxLog) * 100) + '%';
+    const cell = el('td', 'px-2'); cell.append(el('div', 'rounded bg-slate-800'));
+    cell.firstChild.append(bar);
+    tr.append(el('td', 'py-1.5', p.name));
+    for (const v of [formatInt(st.N), formatCompact(st.totalNetworkPairs) + ' (' + formatInt(st.totalNetworkPairs) + ')', formatCompact(st.perClass.noun.totalOut), st.perClass.noun.share.toFixed(1) + '%']) tr.append(el('td', 'text-right font-mono-num', v));
+    tr.append(cell);
     body.append(tr);
   }
 }
@@ -355,7 +384,7 @@ function renderLayers() {
   }
 }
 
-function renderDerived() { renderKpis(); renderTable(); renderMatrix(); renderInspector(); }
+function renderDerived() { renderKpis(); renderTable(); renderLadder(); renderMatrix(); renderInspector(); }
 function renderAll() { renderPresets(); renderControls(); renderDerived(); }
 
 $('btn-matrix-raw').addEventListener('click', () => { state.matrixMode = 'raw'; renderMatrix(); });

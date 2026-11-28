@@ -33,14 +33,20 @@
       </ul>
     </details>
 
-    <section id="kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></section>
+    <section id="kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></section>
+
+    <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
+      <h2 class="text-sm font-bold text-white mb-1">From words to connections: pool size vs directed pairs</h2>
+      <p class="text-[11px] text-slate-400 mb-3">Each row is a word pool of N words split across the 5 classes. Directed pairs grow as N(N−1), so a 2M-word pool reaches about 4 trillion. Click a row to load that pool. Bars are on a log scale.</p>
+      <div class="overflow-x-auto"><table class="w-full text-xs min-w-[560px]"><thead class="text-slate-400"><tr><th class="text-left py-1">Pool</th><th class="text-right">N words</th><th class="text-right">Directed pairs N(N−1)</th><th class="text-right">Noun out-links</th><th class="text-right">Noun share</th><th class="w-40"></th></tr></thead><tbody id="ladder"></tbody></table></div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
       <section class="lg:col-span-2 rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
         <h2 class="text-sm font-bold text-white mb-1">Classes &amp; raw capacity</h2>
         <p class="text-[11px] text-slate-400 mb-3">Adjust nᵢ to see raw capacity change. The sample preset uses the real counts from the dataset.</p>
         <div id="class-controls" class="space-y-4"></div>
-        <div class="overflow-x-auto mt-4"><table class="w-full text-xs"><thead class="text-slate-400"><tr><th class="text-left py-1">Class</th><th class="text-right">nᵢ</th><th class="text-right">Out-links nᵢ(N−1)</th><th class="text-right">Share</th></tr></thead><tbody id="class-table"></tbody></table></div>
+        <div class="overflow-x-auto mt-4"><table class="w-full text-xs min-w-[420px]"><thead class="text-slate-400"><tr><th class="text-left py-1">Class</th><th class="text-right">nᵢ</th><th class="text-right">Within<br>nᵢ(nᵢ−1)</th><th class="text-right">Cross-class<br>nᵢ(N−nᵢ)</th><th class="text-right">Total out<br>nᵢ(N−1)</th><th class="text-right">Share</th></tr></thead><tbody id="class-table"></tbody><tfoot id="class-foot" class="border-t-2 border-slate-600 font-semibold text-white"></tfoot></table></div>
       </section>
 
       <section class="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-slate-800 p-5">

@@ -53,7 +53,8 @@ export const PRESETS = {
   sample: { name: 'Sample dataset', counts: { ...DATASET.counts }, maxSlider: { noun: 200, adjective: 200, verb: 200, adverb: 200, stopword: 200 } },
   '25k': { name: 'Reference pool (~25k)', counts: { noun: 13500, adjective: 5000, verb: 4800, adverb: 1500, stopword: 200 }, maxSlider: LARGE },
   '60k': { name: 'Reference pool (~60k)', counts: { noun: 32000, adjective: 12000, verb: 12000, adverb: 3750, stopword: 250 }, maxSlider: LARGE },
-  '500k': { name: 'Reference pool (~500k)', counts: { noun: 275000, adjective: 105000, verb: 85000, adverb: 34600, stopword: 400 }, maxSlider: { noun: 400000, adjective: 180000, verb: 150000, adverb: 60000, stopword: 1000 } }
+  '500k': { name: 'Reference pool (~500k)', counts: { noun: 275000, adjective: 105000, verb: 85000, adverb: 34600, stopword: 400 }, maxSlider: { noun: 400000, adjective: 180000, verb: 150000, adverb: 60000, stopword: 1000 } },
+  '2m': { name: 'Full-scale pool (~2M)', counts: { noun: 1100000, adjective: 420000, verb: 340000, adverb: 138000, stopword: 2000 }, maxSlider: { noun: 2500000, adjective: 1000000, verb: 800000, adverb: 300000, stopword: 5000 } }
 };
 
 export function senseNotes(word) {
