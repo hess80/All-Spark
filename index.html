@@ -82,21 +82,23 @@
       <div class="overflow-x-auto"><table class="w-full text-xs min-w-[560px]"><thead class="text-slate-400"><tr><th class="text-left py-1">Channel</th><th class="text-right">Possible</th><th class="text-right">Compatible</th><th class="text-right">Strained</th><th class="w-40"></th></tr></thead><tbody id="coverage"></tbody></table></div>
     </section>
 
-    <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+    <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 class="text-sm font-bold text-white">Connection graph</h2>
-          <p id="graph-caption" class="text-[11px] text-slate-400"></p>
+          <h2 class="text-sm font-bold text-white">Connection flow graph</h2>
+          <p id="graph-caption" class="text-[11px] font-mono-num text-sky-300"></p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <select id="graph-filter" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-200">
-            <option value="all">All channels</option><option value="selected">Selected channel only</option><option value="from">From source class</option><option value="into">Into target class</option>
-          </select>
-          <div id="layer-toggles" class="flex flex-wrap gap-1.5"></div>
+        <div class="flex items-center gap-2">
+          <button id="btn-pulse" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/40">Flow pulses: ON</button>
+          <button id="btn-reset-graph" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">Reset nodes</button>
         </div>
       </div>
-      <div class="relative h-[420px] rounded-xl bg-[#070a12] border border-slate-800 overflow-hidden"><canvas id="graph" class="graph-canvas"></canvas></div>
-      <p class="text-[11px] text-slate-500 mt-2">Click a class to set the source, then another to set the target. Drag to move. Edge width scales with the log of documented compatible pairs.</p>
+      <div class="flex flex-wrap items-center gap-2"><span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Layers:</span><div id="layer-toggles" class="flex flex-wrap gap-1.5"></div></div>
+      <div class="relative w-full h-[390px] sm:h-[430px] rounded-xl bg-[#070b14] border border-slate-800 overflow-hidden">
+        <canvas id="graph" class="graph-canvas"></canvas>
+        <div class="pointer-events-none absolute top-3 left-3 text-[11px] bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800/90 text-slate-300">Drag nodes · click a class to set source, then target</div>
+        <div class="pointer-events-none absolute bottom-3 right-3 text-[11px] font-mono-num bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800/90 text-slate-400">Node radius ~ log(nᵢ) · edge label: example pair · compatible✓ strained✗</div>
+      </div>
     </section>
   </main>
   <script type="module" src="src/main.js"></script>

@@ -24,7 +24,7 @@ On GitHub Pages: Settings → Pages → Deploy from branch `main`, `/` (root).
 - Raw capacity calculator: N = Σnᵢ, class out-links nᵢ(N−1), channel A→B = nₐ×n_b (nₐ(nₐ−1) within a class). Presets: the sample dataset, plus 25k/60k/500k reference pools (raw capacity only).
 - 5×5 matrix toggling raw capacity and documented compatible/strained counts; channel inspector with compatible and strained pairs and reasons.
 - Word explorer and class members: roles, senses, incoming and outgoing connections per word.
-- Coverage table (possible vs documented pairs per channel) and a connection graph with channel filters and class layers.
+- Coverage table (possible vs documented pairs per channel) and a animated connection flow graph (drag nodes, click to pick source and target, class layers).
 
 ## Assumptions
 

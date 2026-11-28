@@ -19,7 +19,6 @@ const state = {
   tgt: 'noun',
   matrixMode: 'raw',
   word: '',
-  graphFilter: 'all',
   layers: Object.fromEntries(CLASS_ORDER.map((c) => [c, true]))
 };
 
@@ -128,7 +127,7 @@ function renderLadder() {
 
 function select(src, tgt) {
   state.src = src; state.tgt = tgt;
-  renderMatrix(); renderInspector(); drawGraph();
+  renderMatrix(); renderInspector();
 }
 
 function renderMatrix() {
@@ -285,94 +284,195 @@ function renderCoverage() {
 // ---------- Graph ----------
 const canvas = $('graph');
 const ctx = canvas.getContext('2d');
-const nodes = {};
-let W = 0, H = 0, dragging = null, moved = false;
-
-function layoutNodes() {
-  CLASS_ORDER.forEach((c, i) => {
-    const a = (i / CLASS_ORDER.length) * Math.PI * 2 - Math.PI / 2;
-    nodes[c] = { x: W / 2 + Math.cos(a) * W * 0.32, y: H / 2 + Math.sin(a) * H * 0.34 };
-  });
-}
+const POS = {
+  stopword: { x: 0.17, y: 0.26 }, noun: { x: 0.5, y: 0.22 }, verb: { x: 0.82, y: 0.36 },
+  adjective: { x: 0.72, y: 0.78 }, adverb: { x: 0.28, y: 0.76 }
+};
+const graphNodes = Object.fromEntries(CLASS_ORDER.map((c) => [c, { nx: POS[c].x, ny: POS[c].y, px: 0, py: 0, r: 30 }]));
+let dragging = null, moved = false, pickSource = true, pulsePhase = 0, pulses = true;
 
 function resizeCanvas() {
-  const r = canvas.parentElement.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  W = r.width; H = r.height;
-  canvas.width = W * dpr; canvas.height = H * dpr;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  layoutNodes();
 }
 
-const radius = (c) => 18 + Math.log10(1 + state.counts[c]) * 5;
-const pt = (e) => { const r = canvas.getBoundingClientRect(); const p = e.touches ? e.touches[0] || e.changedTouches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };
-const hit = (p) => CLASS_ORDER.find((c) => Math.hypot(p.x - nodes[c].x, p.y - nodes[c].y) <= radius(c));
+function pointer(evt) {
+  const rect = canvas.getBoundingClientRect();
+  const p = evt.touches && evt.touches.length ? evt.touches[0] : evt;
+  return { x: p.clientX - rect.left, y: p.clientY - rect.top };
+}
 
-canvas.addEventListener('pointerdown', (e) => { const c = hit(pt(e)); if (c) { dragging = c; moved = false; canvas.setPointerCapture(e.pointerId); } });
-canvas.addEventListener('pointermove', (e) => {
+function pointerDown(evt) {
+  const p = pointer(evt);
+  for (const c of CLASS_ORDER) {
+    const n = graphNodes[c];
+    if (Math.hypot(p.x - n.px, p.y - n.py) <= n.r + 10) { dragging = c; moved = false; break; }
+  }
+}
+function pointerMove(evt) {
   if (!dragging) return;
-  const p = pt(e); moved = true;
-  nodes[dragging].x = Math.min(W - 20, Math.max(20, p.x)); nodes[dragging].y = Math.min(H - 20, Math.max(20, p.y));
-  drawGraph();
-});
-canvas.addEventListener('pointerup', () => {
+  moved = true;
+  const p = pointer(evt), w = canvas.clientWidth, h = canvas.clientHeight;
+  graphNodes[dragging].nx = Math.max(64, Math.min(w - 64, p.x)) / Math.max(1, w);
+  graphNodes[dragging].ny = Math.max(56, Math.min(h - 56, p.y)) / Math.max(1, h);
+}
+function pointerUp() {
   if (dragging && !moved) {
-    if (pickSource) { pickSource = false; select(state.src, dragging); } else { pickSource = true; state.src = dragging; renderMatrix(); renderInspector(); }
-    drawGraph();
+    if (pickSource) { state.src = dragging; pickSource = false; select(state.src, state.tgt); }
+    else { pickSource = true; select(state.src, dragging); }
   }
   dragging = null;
-});
-let pickSource = false;
+}
+canvas.addEventListener('mousedown', pointerDown);
+window.addEventListener('mousemove', pointerMove);
+window.addEventListener('mouseup', pointerUp);
+canvas.addEventListener('touchstart', pointerDown, { passive: true });
+window.addEventListener('touchmove', (e) => { if (dragging) { e.preventDefault(); pointerMove(e); } }, { passive: false });
+window.addEventListener('touchend', pointerUp);
 
-function visible(s, t) {
-  if (!state.layers[s] || !state.layers[t]) return false;
-  if (state.graphFilter === 'selected') return s === state.src && t === state.tgt;
-  if (state.graphFilter === 'from') return s === state.src;
-  if (state.graphFilter === 'into') return t === state.tgt;
-  return true;
+function drawCurvedDirectedEdge(x1, y1, x2, y2, r1, r2, o) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist, uy = dy / dist;
+  const nx = -uy, ny = ux;
+  const curveOffset = o.curveDir * 28;
+
+  const sx = x1 + ux * r1, sy = y1 + uy * r1;
+  const ex = x2 - ux * (r2 + 5), ey = y2 - uy * (r2 + 5);
+  const cx = (sx + ex) / 2 + nx * curveOffset;
+  const cy = (sy + ey) / 2 + ny * curveOffset;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.quadraticCurveTo(cx, cy, ex, ey);
+  ctx.strokeStyle = o.strokeColor;
+  ctx.lineWidth = o.lineWidth;
+  ctx.stroke();
+
+  const tx = ex - cx, ty = ey - cy;
+  const tl = Math.hypot(tx, ty) || 1;
+  const tux = tx / tl, tuy = ty / tl;
+  const head = o.isFocused ? 9 : 6.5;
+  ctx.beginPath();
+  ctx.moveTo(ex, ey);
+  ctx.lineTo(ex - head * (tux * 0.86 + tuy * 0.5), ey - head * (tuy * 0.86 - tux * 0.5));
+  ctx.lineTo(ex - head * (tux * 0.86 - tuy * 0.5), ey - head * (tuy * 0.86 + tux * 0.5));
+  ctx.closePath();
+  ctx.fillStyle = o.strokeColor;
+  ctx.fill();
+
+  if (pulses && o.pulseAlpha > 0.05) {
+    const t = (pulsePhase + o.phaseOffset) % 1;
+    const it = 1 - t;
+    const px = it * it * sx + 2 * it * t * cx + t * t * ex;
+    const py = it * it * sy + 2 * it * t * cy + t * t * ey;
+    ctx.beginPath();
+    ctx.arc(px, py, o.isFocused ? 4 : 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = o.pulseColor;
+    ctx.globalAlpha = o.pulseAlpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  if (o.label) {
+    const lx = 0.25 * sx + 0.5 * cx + 0.25 * ex;
+    const ly = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+    ctx.font = '600 10.5px "JetBrains Mono", monospace';
+    const tw = ctx.measureText(o.label).width;
+    ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
+    ctx.fillRect(lx - tw / 2 - 5, ly - 9, tw + 10, 17);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(lx - tw / 2 - 5, ly - 9, tw + 10, 17);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(o.label, lx, ly);
+  }
+  ctx.restore();
 }
 
-function edge(s, t, w, color, bend) {
-  const a = nodes[s], b = nodes[t];
-  ctx.strokeStyle = color; ctx.lineWidth = w;
-  ctx.beginPath();
-  if (s === t) {
-    const r = radius(s);
-    ctx.arc(a.x, a.y - r - 8, 10, 0, Math.PI * 2);
-  } else {
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-    const cx = mx - (dy / len) * bend, cy = my + (dx / len) * bend;
-    ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x, b.y);
-  }
-  ctx.stroke();
+function edgeLabel(key) {
+  const { compatible, strained } = channelSample(key);
+  const ex = compatible[0];
+  return `${ex ? `${ex.a} → ${ex.b}` : 'no example'} · ${compatible.length}✓ ${strained.length}✗`;
 }
 
 function drawGraph() {
-  ctx.clearRect(0, 0, W, H);
-  for (const s of CLASS_ORDER) for (const t of CLASS_ORDER) {
-    if (!visible(s, t)) continue;
-    const key = channelKey(s, t);
-    const n = channelSample(key).compatible.length;
-    const focused = s === state.src && t === state.tgt;
-    edge(s, t, 0.6 + Math.log2(1 + n) * 0.9, focused ? '#38bdf8' : CLASS_META[s].color + '55', 22);
-  }
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < w; gx += 36) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+  for (let gy = 0; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+  const st = stats();
+  const maxCount = Math.max(...Object.values(state.counts), 1);
   for (const c of CLASS_ORDER) {
-    if (!state.layers[c]) continue;
-    const n = nodes[c], m = CLASS_META[c];
-    ctx.beginPath(); ctx.arc(n.x, n.y, radius(c), 0, Math.PI * 2);
-    ctx.fillStyle = m.bgSoft; ctx.fill();
-    ctx.lineWidth = c === state.src || c === state.tgt ? 3 : 1.5;
-    ctx.strokeStyle = c === state.src ? '#38bdf8' : c === state.tgt ? '#fbbf24' : m.color;
-    ctx.stroke();
-    ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center'; ctx.font = '600 11px Inter, sans-serif';
-    ctx.fillText(m.shortLabel, n.x, n.y - 2);
-    ctx.fillStyle = '#94a3b8'; ctx.font = '10px JetBrains Mono, monospace';
-    ctx.fillText(`${formatCompact(state.counts[c])} words`, n.x, n.y + 11);
+    const n = graphNodes[c];
+    n.r = 24 + Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(maxCount + 10)) * 18;
+    n.px = n.nx * w; n.py = n.ny * h;
   }
-  const { compatible, strained } = channelSample(channelKey(state.src, state.tgt));
-  $('graph-caption').textContent = `Focused edge: ${label(state.src)} → ${label(state.tgt)} · ${compatible.length} compatible · ${strained.length} strained (documented)`;
+
+  const focusedKey = channelKey(state.src, state.tgt);
+  let idx = 0;
+  for (const s of CLASS_ORDER) {
+    if (!state.layers[s]) continue;
+    for (const t of CLASS_ORDER) {
+      if (!state.layers[t] || s === t) continue;
+      const key = channelKey(s, t);
+      const isFocused = key === focusedKey;
+      const touches = s === state.src || t === state.tgt;
+      let o = { strokeColor: 'rgba(100, 116, 139, 0.22)', lineWidth: 1.1, pulseAlpha: 0.25, pulseColor: CLASS_META[s].color, label: null };
+      if (isFocused) o = { strokeColor: '#38bdf8', lineWidth: 3, pulseAlpha: 0.95, pulseColor: '#7dd3fc', label: edgeLabel(key) };
+      else if (touches) o = { ...o, strokeColor: 'rgba(148, 163, 184, 0.45)', lineWidth: 1.6, pulseAlpha: 0.5 };
+      drawCurvedDirectedEdge(graphNodes[s].px, graphNodes[s].py, graphNodes[t].px, graphNodes[t].py, graphNodes[s].r, graphNodes[t].r,
+        { ...o, curveDir: CLASS_ORDER.indexOf(s) < CLASS_ORDER.indexOf(t) ? 1 : -1, phaseOffset: (idx * 0.13) % 1, isFocused });
+      idx++;
+    }
+  }
+
+  if (state.src === state.tgt && state.layers[state.src]) {
+    const n = graphNodes[state.src];
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(n.px, n.py - n.r - 12, 12, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.font = '600 10.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'center';
+    ctx.fillText('self: ' + edgeLabel(focusedKey), n.px, n.py - n.r - 28);
+    ctx.restore();
+  }
+
+  for (const c of CLASS_ORDER) {
+    const meta = CLASS_META[c], n = graphNodes[c];
+    const active = state.layers[c];
+    const focus = c === state.src || c === state.tgt;
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.35;
+    if (active && focus) { ctx.beginPath(); ctx.arc(n.px, n.py, n.r + 7, 0, Math.PI * 2); ctx.fillStyle = meta.bgSoft; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a'; ctx.fill();
+    ctx.lineWidth = focus ? 3 : 2; ctx.strokeStyle = meta.color; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 11px Inter, sans-serif';
+    ctx.fillText(meta.shortLabel, n.px, n.py - 5);
+    ctx.fillStyle = meta.color; ctx.font = '600 10px "JetBrains Mono", monospace';
+    ctx.fillText(formatCompact(state.counts[c]), n.px, n.py + 8);
+    ctx.fillStyle = '#94a3b8'; ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillText(`out: ${formatCompact(st.perClass[c].totalOut)}`, n.px, n.py + n.r + 13);
+    ctx.restore();
+  }
+
+  $('graph-caption').textContent = `Focus: ${label(state.src)} → ${label(state.tgt)} · raw ${formatInt(channelPairCapacity(state.counts, state.src, state.tgt))} pairs · ${edgeLabel(focusedKey)}`;
+  if (pulses) pulsePhase = (pulsePhase + 0.0055) % 1;
 }
+
+function loop() { drawGraph(); requestAnimationFrame(loop); }
 
 function renderLayers() {
   const box = $('layer-toggles');
@@ -380,7 +480,7 @@ function renderLayers() {
   for (const c of CLASS_ORDER) {
     const b = el('button', (state.layers[c] ? ON : OFF) + ' !px-2 !py-1', CLASS_META[c].shortLabel);
     b.type = 'button';
-    b.addEventListener('click', () => { state.layers[c] = !state.layers[c]; renderLayers(); drawGraph(); });
+    b.addEventListener('click', () => { state.layers[c] = !state.layers[c]; renderLayers(); });
     box.append(b);
   }
 }
@@ -390,12 +490,13 @@ function renderAll() { renderPresets(); renderControls(); renderDerived(); }
 
 $('btn-matrix-raw').addEventListener('click', () => { state.matrixMode = 'raw'; renderMatrix(); });
 $('btn-matrix-doc').addEventListener('click', () => { state.matrixMode = 'doc'; renderMatrix(); });
-$('graph-filter').addEventListener('change', (e) => { state.graphFilter = e.target.value; drawGraph(); });
+$('btn-pulse').addEventListener('click', (e) => { pulses = !pulses; e.target.textContent = 'Flow pulses: ' + (pulses ? 'ON' : 'OFF'); });
+$('btn-reset-graph').addEventListener('click', () => { for (const c of CLASS_ORDER) { graphNodes[c].nx = POS[c].x; graphNodes[c].ny = POS[c].y; } });
 $('word-search').addEventListener('input', (e) => showWord(e.target.value));
 const dl = $('word-list');
 [...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
-window.addEventListener('resize', () => { resizeCanvas(); drawGraph(); });
+window.addEventListener('resize', resizeCanvas);
 
 renderAll(); renderMembers(); renderCoverage(); renderLayers(); showWord('light');
 resizeCanvas();
-drawGraph();
+requestAnimationFrame(loop);
