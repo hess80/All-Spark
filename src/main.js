@@ -1,8 +1,8 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=3';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
   channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes
-} from './model.js';
+} from './model.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {

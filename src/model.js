@@ -1,4 +1,4 @@
-import { CHANNELS, SENSE_NOTES } from './data.js';
+import { CHANNELS, SENSE_NOTES } from './data.js?v=3';
 
 export const CLASS_ORDER = ['stopword', 'noun', 'verb', 'adjective', 'adverb'];
 
