@@ -411,10 +411,9 @@ function drawGraph() {
   for (let gy = 0; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
 
   const st = stats();
-  const maxCount = Math.max(...Object.values(state.counts), 1);
   for (const c of CLASS_ORDER) {
     const n = graphNodes[c];
-    n.r = 24 + Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(maxCount + 10)) * 18;
+    n.r = 24 + Math.max(0, Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(400010))) * 18;
     n.px = n.nx * w; n.py = n.ny * h;
   }
 
@@ -468,6 +467,7 @@ function drawGraph() {
     ctx.restore();
   }
 
+  $('canvas-focus').textContent = `Focus: ${state.src} → ${state.tgt}`;
   $('graph-caption').textContent = `Focus: ${label(state.src)} → ${label(state.tgt)} · raw ${formatInt(channelPairCapacity(state.counts, state.src, state.tgt))} pairs · ${edgeLabel(focusedKey)}`;
   if (pulses) pulsePhase = (pulsePhase + 0.0055) % 1;
 }
