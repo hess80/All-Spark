@@ -13,8 +13,8 @@ const el = (tag, cls = '', text = '') => {
 };
 
 const state = {
-  preset: 'sample',
-  counts: { ...PRESETS.sample.counts },
+  preset: '2m',
+  counts: { ...PRESETS['2m'].counts },
   src: 'adjective',
   tgt: 'noun',
   matrixMode: 'raw',
@@ -45,12 +45,13 @@ function renderKpis() {
   const d = DATASET;
   const s = stats();
   const compat = d.connections.filter((c) => c.compatible).length;
+  const cls = CLASS_ORDER.map((c) => `${CLASS_META[c].shortLabel} ${formatCompact(state.counts[c])}`).join(' · ');
   const items = [
-    ['m distinct words', formatInt(d.m), `${formatInt(d.memberships)} class memberships · ${d.multiRole.length} multi-role`],
-    ['n classes', String(CLASS_ORDER.length), '25 directed channels'],
-    ['Documented connections', formatInt(d.connections.length), `${compat} compatible · ${d.connections.length - compat} strained`],
-    [`Directed pairs N(N−1)`, formatCompact(s.totalNetworkPairs), `N = ${formatInt(s.N)} words · ${formatInt(s.totalNetworkPairs)} pairs`],
-    ['Noun out-links nₙ(N−1)', formatCompact(s.perClass.noun.totalOut), `${s.perClass.noun.share.toFixed(1)}% of all directed pairs`]
+    ['m words in pool (N = Σnᵢ)', formatInt(s.N), cls],
+    ['n classes', String(CLASS_ORDER.length), '5 × 5 = 25 directed channels'],
+    ['Directed pairs N(N−1)', formatCompact(s.totalNetworkPairs), formatInt(s.totalNetworkPairs)],
+    ['Noun out-links nₙ(N−1)', formatCompact(s.perClass.noun.totalOut), `${s.perClass.noun.share.toFixed(1)}% of all directed pairs`],
+    ['Curated example set', `${d.m} words`, `${d.connections.length} documented pairs (${compat} compatible · ${d.connections.length - compat} strained) · ${d.multiRole.length} multi-role`]
   ];
   const box = $('kpis');
   box.replaceChildren();
@@ -137,7 +138,7 @@ function renderMatrix() {
   $('btn-matrix-doc').textContent = 'Documented pairs';
   $('matrix-note').textContent = state.matrixMode === 'raw'
     ? 'Raw capacity nₐ×n_b for the current class sizes. Click a cell to inspect the connection.'
-    : 'Documented sample pairs per channel: ✓ compatible, ✗ strained. Click a cell to inspect.';
+    : 'Curated example pairs per channel: ✓ compatible, ✗ strained. Click a cell to inspect.';
   const m = $('matrix');
   m.replaceChildren(el('div'));
   for (const t of CLASS_ORDER) { const h = el('div', 'text-[10px] text-center font-semibold uppercase', CLASS_META[t].shortLabel); h.style.color = CLASS_META[t].color; m.append(h); }
@@ -303,7 +304,7 @@ function resizeCanvas() {
   layoutNodes();
 }
 
-const radius = (c) => 18 + Math.sqrt(DATASET.counts[c]) * 2.2;
+const radius = (c) => 18 + Math.log10(1 + state.counts[c]) * 5;
 const pt = (e) => { const r = canvas.getBoundingClientRect(); const p = e.touches ? e.touches[0] || e.changedTouches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };
 const hit = (p) => CLASS_ORDER.find((c) => Math.hypot(p.x - nodes[c].x, p.y - nodes[c].y) <= radius(c));
 
@@ -367,7 +368,7 @@ function drawGraph() {
     ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center'; ctx.font = '600 11px Inter, sans-serif';
     ctx.fillText(m.shortLabel, n.x, n.y - 2);
     ctx.fillStyle = '#94a3b8'; ctx.font = '10px JetBrains Mono, monospace';
-    ctx.fillText(`${DATASET.counts[c]} words`, n.x, n.y + 11);
+    ctx.fillText(`${formatCompact(state.counts[c])} words`, n.x, n.y + 11);
   }
   const { compatible, strained } = channelSample(channelKey(state.src, state.tgt));
   $('graph-caption').textContent = `Focused edge: ${label(state.src)} → ${label(state.tgt)} · ${compatible.length} compatible · ${strained.length} strained (documented)`;
