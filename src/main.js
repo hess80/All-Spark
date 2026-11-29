@@ -1,9 +1,9 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=5';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=6';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
   channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes,
   GROUPS, DEFAULT_POSITIONS, RANK_METRICS, rankClasses, exportJSON, exportCSV, parseCustom, loadCustom, IS_CUSTOM
-} from './model.js?v=5';
+} from './model.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {

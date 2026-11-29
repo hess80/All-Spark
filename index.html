@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
   <title>All Spark — m words, n classes, knowledge connections</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="src/styles.css?v=5" />
+  <link rel="stylesheet" href="src/styles.css?v=6" />
 </head>
-<body class="min-h-screen bg-[#090d16] text-slate-100">
+<body class="min-h-screen text-slate-100">
   <header class="border-b border-slate-800/90 bg-[#0d1322]/95 backdrop-blur sticky top-0 z-30">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 pt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h1 class="text-base sm:text-lg font-bold text-white">All Spark <span class="hidden md:inline text-slate-400 font-normal text-sm">— m words · n classes · knowledge connections</span></h1>
@@ -80,7 +81,7 @@
         <div id="rank-metric" class="flex flex-wrap gap-1.5"></div>
         <button id="btn-rank-layout" type="button" class="px-2 py-1 rounded-lg text-xs bg-slate-800 text-slate-300 border border-slate-700">Arrange layers by rank</button>
       </div>
-      <div class="relative w-full h-[420px] sm:h-[560px] rounded-xl bg-[#070b14] border border-slate-800 overflow-hidden">
+      <div class="graph-stage relative w-full h-[420px] sm:h-[560px] rounded-xl bg-[#070b14] border border-slate-800 overflow-hidden">
         <canvas id="graph" class="graph-canvas"></canvas>
         <div id="graph-tip" class="hidden pointer-events-none absolute z-10 max-w-[300px] text-[11px] bg-slate-950/95 px-3 py-2 rounded-lg border border-slate-600 space-y-0.5"></div>
         <div class="pointer-events-none absolute top-3 left-3 text-[11px] bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800/90 text-slate-300">Drag nodes · hover or click a node or edge for pairs and reasons <span class="text-slate-600">•</span> <span id="canvas-focus" class="font-mono-num text-sky-300"></span></div>
@@ -145,6 +146,6 @@
 
     </div>
   </main>
-  <script type="module" src="src/main.js?v=5"></script>
+  <script type="module" src="src/main.js?v=6"></script>
 </body>
 </html>
