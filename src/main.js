@@ -1,9 +1,9 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=4';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=5';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
   channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes,
   GROUPS, DEFAULT_POSITIONS, RANK_METRICS, rankClasses, exportJSON, exportCSV, parseCustom, loadCustom, IS_CUSTOM
-} from './model.js?v=4';
+} from './model.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {
@@ -24,7 +24,8 @@ const state = {
   srcFilter: 'all',
   tgtFilter: 'all',
   status: 'all',
-  rank: 'pool'
+  rank: 'pool',
+  tab: 'overview'
 };
 
 const BTN = 'px-3 py-1.5 rounded-lg text-xs font-medium border transition ';
@@ -36,14 +37,11 @@ const N_CLS = CLASS_ORDER.length;
 const matrixCount = (s, t) => (state.matrixMode === 'raw' ? channelPairCapacity(state.counts, s, t) : channelSample(channelKey(s, t)));
 
 function renderPresets() {
-  const box = $('preset-buttons');
-  box.replaceChildren();
-  for (const [id, p] of Object.entries(PRESETS)) {
-    const b = el('button', state.preset === id ? ON : OFF, p.name);
-    b.type = 'button';
-    b.addEventListener('click', () => { state.preset = id; state.counts = { ...p.counts }; renderAll(); });
-    box.append(b);
-  }
+  const sel = $('preset-select');
+  sel.replaceChildren();
+  for (const [id, p] of Object.entries(PRESETS)) { const o = el('option', '', p.name); o.value = id; sel.append(o); }
+  sel.value = state.preset;
+  sel.onchange = () => { state.preset = sel.value; state.counts = { ...PRESETS[sel.value].counts }; renderAll(); };
 }
 
 function renderKpis() {
@@ -51,6 +49,8 @@ function renderKpis() {
   const s = stats();
   const compat = d.connections.filter((c) => c.compatible).length;
   const cls = CLASS_ORDER.map((c) => `${CLASS_META[c].shortLabel} ${formatCompact(state.counts[c])}`).join(' · ');
+  $('hdr-n').textContent = formatInt(s.N);
+  $('hdr-cls').textContent = String(CLASS_ORDER.length);
   const items = [
     ['m words in pool (N = Σnᵢ)', formatInt(s.N), cls],
     ['n classes', String(CLASS_ORDER.length), `${CLASS_ORDER.length} × ${CLASS_ORDER.length} = ${CLASS_ORDER.length ** 2} directed channels (n²)`],
@@ -133,7 +133,7 @@ function renderLadder() {
 
 function select(src, tgt) {
   state.src = src; state.tgt = tgt;
-  renderMatrix(); renderInspector();
+  renderMatrix(); renderInspector(); renderSel();
 }
 
 function renderMatrix() {
@@ -180,18 +180,47 @@ function pairRow(c, perspective) {
   const row = el('div', 'rounded-lg border p-2 text-xs ' + (c.compatible ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'));
   const top = el('div', 'flex flex-wrap items-center gap-1.5');
   top.append(wordChip(c.a), el('span', 'text-slate-500', '→'), wordChip(c.b));
-  if (perspective) top.append(el('span', 'text-[10px] text-slate-500 ml-1', `${CLASS_META[c.src].shortLabel} → ${CLASS_META[c.tgt].shortLabel}`));
+  if (perspective) { const cb = el('button', 'text-[10px] text-sky-300 ml-1 hover:underline', `${CLASS_META[c.src].shortLabel} → ${CLASS_META[c.tgt].shortLabel}`); cb.type = 'button'; cb.title = 'Open this channel in the Flow Graph'; cb.addEventListener('click', () => { select(c.src, c.tgt); setTab('graph'); }); top.append(cb); }
   if (!c.compatible) top.append(el('span', 'ml-auto text-[10px] uppercase tracking-wide text-rose-300', MISMATCH_TYPES[c.mismatch]));
   row.append(top, el('div', 'text-slate-400 mt-1', c.note));
   return row;
 }
 
-function renderInspector() {
+const jumpBtn = (t, fn) => { const b = el('button', 'px-2.5 py-1 rounded-lg text-xs bg-slate-800 text-sky-200 border border-slate-700 hover:border-sky-400', t); b.type = 'button'; b.addEventListener('click', fn); return b; };
+
+// ---------- Tabs and shared selection ----------
+const TABS = ['overview', 'matrix', 'graph', 'words', 'data'];
+function setTab(id) {
+  if (!TABS.includes(id)) id = 'overview';
+  state.tab = id;
+  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== id));
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const on = b.dataset.tab === id;
+    b.className = 'tab-btn shrink-0 px-4 py-2.5 text-sm font-medium border-b-2 transition ' + (on ? 'border-sky-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200');
+    b.setAttribute('aria-selected', on);
+  });
+  history.replaceState(null, '', '#' + id);
+  if (id === 'graph') resizeCanvas();
+}
+
+function renderSel() {
+  const box = $('selbar');
+  box.replaceChildren();
+  box.append(el('span', 'text-[11px] uppercase tracking-wider text-slate-400 font-semibold', 'Selected'));
+  const ch = el('span', 'font-mono-num text-sky-200', `${label(state.src)} → ${label(state.tgt)}`);
+  box.append(ch, jumpBtn('Matrix', () => setTab('matrix')), jumpBtn('Flow Graph', () => setTab('graph')));
+  if (state.word) {
+    box.append(el('span', 'text-slate-600', '|'), el('span', 'font-mono-num text-white', 'word: ' + state.word), jumpBtn('Trace in Word Explorer', () => showWord(state.word, true)));
+  }
+}
+
+function renderInspector() { ['inspector', 'graph-inspector'].forEach((id) => buildInspector($(id))); }
+
+function buildInspector(box) {
   const key = channelKey(state.src, state.tgt);
   const ch = CHANNELS[key];
   const { compatible, strained } = channelSample(key);
   const cov = channelCoverage(key);
-  const box = $('inspector');
   box.replaceChildren();
   const h = el('h2', 'text-sm font-bold text-white');
   h.append(el('span', '', label(state.src)), el('span', 'text-slate-500 mx-2', '→'), el('span', '', label(state.tgt)));
@@ -219,6 +248,9 @@ function renderInspector() {
   box.append(h, sub);
   if (ch.licensed === false) box.append(el('div', 'text-[11px] text-amber-300 mt-1', 'These classes are not normally adjacent, so this channel documents strained pairs only.'));
   box.append(facts, cols);
+  const jumps = el('div', 'flex flex-wrap gap-2 mt-3');
+  jumps.append(jumpBtn('Open in Flow Graph', () => setTab('graph')), jumpBtn('Open in Channel Matrix', () => setTab('matrix')));
+  box.append(jumps);
   box.append(el('div', 'text-[11px] text-slate-500 mt-3', `Same raw capacity treats every pair alike; the lists above are the curated part of this channel (${inv.size} distinct words).`));
 }
 
@@ -237,6 +269,9 @@ function showWord(w, scroll) {
     head.append(t);
   }
   box.append(head);
+  const wj = el('div', 'flex flex-wrap gap-2 mb-2');
+  for (const c of CLASS_ORDER) if (info.classes.has(c)) wj.append(jumpBtn(`Show ${CLASS_META[c].shortLabel} in Flow Graph`, () => { select(c, c); setTab('graph'); }));
+  box.append(wj);
   box.append(el('div', 'text-slate-400 mb-2', `${info.out.length} outgoing · ${info.in.length} incoming connections${info.classes.size > 1 ? ' · multi-role in this dataset' : ''}`));
   const notes = senseNotes(info.word);
   if (notes) {
@@ -254,7 +289,8 @@ function showWord(w, scroll) {
   };
   sec('Outgoing', info.out);
   sec('Incoming', info.in);
-  if (scroll) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (scroll) setTab('words');
+  renderSel();
 }
 
 function renderMembers() {
@@ -279,7 +315,7 @@ function renderCoverage() {
     const [s, t] = k.split('_to_');
     const c = channelCoverage(k);
     const tr = el('tr', 'border-t border-slate-800 cursor-pointer hover:bg-slate-800/40');
-    tr.addEventListener('click', () => { select(s, t); $('inspector').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    tr.addEventListener('click', () => { select(s, t); setTab('matrix'); });
     const bar = el('div', 'flex h-2 rounded overflow-hidden bg-slate-800');
     const g = el('div', 'bg-emerald-400'); g.style.width = (c.compatible / maxDoc) * 100 + '%';
     const r = el('div', 'bg-rose-400'); r.style.width = (c.strained / maxDoc) * 100 + '%';
@@ -324,8 +360,8 @@ function pointerMove(evt) {
   if (!dragging) return;
   moved = true;
   const p = pointer(evt), w = canvas.clientWidth, h = canvas.clientHeight;
-  graphNodes[dragging].nx = Math.max(64, Math.min(w - 64, p.x)) / Math.max(1, w);
-  graphNodes[dragging].ny = Math.max(56, Math.min(h - 56, p.y)) / Math.max(1, h);
+  graphNodes[dragging].nx = Math.max(30, Math.min(w - 30, p.x)) / Math.max(1, w);
+  graphNodes[dragging].ny = Math.max(30, Math.min(h - 40, p.y)) / Math.max(1, h);
 }
 function pointerUp() {
   if (dragging && !moved) {
@@ -421,10 +457,12 @@ function drawGraph() {
 
   const st = stats();
   const ranks = rankClasses(state.rank, state.counts);
+  const fit = Math.max(0.62, Math.min(1, w / 640, h / 400));
   for (const c of CLASS_ORDER) {
     const n = graphNodes[c];
     n.r = 22 + Math.max(0, Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(2400010))) * 16;
-    n.px = n.nx * w; n.py = n.ny * h;
+    n.r *= fit;
+    n.px = Math.max(n.r + 8, Math.min(w - n.r - 8, n.nx * w)); n.py = Math.max(n.r + 14, Math.min(h - n.r - 24, n.ny * h));
   }
 
   const focusedKey = channelKey(state.src, state.tgt);
@@ -630,7 +668,7 @@ function download(name, text, type) {
 
 function refreshData() {
   state.word = '';
-  renderAll(); renderMembers(); renderCoverage(); showWord('');
+  renderAll(); renderMembers(); renderCoverage(); showWord(''); renderSel();
   const dl = $('word-list');
   dl.replaceChildren();
   [...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
@@ -673,6 +711,23 @@ const dl = $('word-list');
 [...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
 window.addEventListener('resize', resizeCanvas);
 
-renderAll(); renderMembers(); renderCoverage(); renderLayers(); renderFilters(); showWord('light');
+const DEFS = {
+  grammar: 'The word classes do not combine in this order or form (e.g. "the very").',
+  selectional: 'The head restricts what it can take: "apologise" needs a human subject.',
+  collocation: 'Grammatical and meaningful, but not the idiomatic pairing: "heavy rain", not "strong rain".',
+  semantic: 'The meanings clash or have no recognisable relation.',
+  context: 'Fits only in another register or figurative context.',
+  derivation: 'The word family lacks that form: "happily", not "goodly".',
+  order: 'The words are valid but the order is fixed the other way.'
+};
+const defs = $('reason-defs');
+for (const [k, t] of Object.entries(MISMATCH_TYPES)) { const d = el('div', 'rounded-lg border border-rose-500/30 bg-rose-500/5 p-2'); d.append(el('div', 'font-semibold text-rose-300', `✗ ${t}`), el('div', 'text-slate-400', DEFS[k] || '')); defs.append(d); }
+{ const d = el('div', 'rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2'); d.append(el('div', 'font-semibold text-emerald-300', '✓ Compatible'), el('div', 'text-slate-400', 'Grammatical, meaningful and idiomatic in the documented sense; a curated judgement, not a measured rate.')); defs.prepend(d); }
+for (const [k, t] of Object.entries(RELATIONS)) { const d = el('div', 'rounded-lg border border-slate-700 bg-slate-900/60 p-2'); d.append(el('div', 'font-semibold text-sky-200', `Relation: ${t}`)); defs.append(d); }
+const mrole = el('div', 'rounded-lg border border-amber-400/30 bg-amber-400/5 p-2'); mrole.append(el('div', 'font-semibold text-amber-300', '◆ Multi-role word'), el('div', 'text-slate-400', 'A surface form that holds more than one class in the data, e.g. light, to, that.')); defs.append(mrole);
+document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+window.addEventListener('hashchange', () => setTab(location.hash.slice(1)));
+
+renderAll(); renderMembers(); renderCoverage(); renderLayers(); renderFilters(); showWord('light'); renderSel(); setTab(location.hash.slice(1));
 resizeCanvas();
 requestAnimationFrame(loop);

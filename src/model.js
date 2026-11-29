@@ -1,4 +1,4 @@
-import { CHANNELS, SENSE_NOTES, CLASS_IDS, MISMATCH_TYPES } from './data.js?v=4';
+import { CHANNELS, SENSE_NOTES, CLASS_IDS, MISMATCH_TYPES } from './data.js?v=5';
 
 export const CLASS_ORDER = CLASS_IDS;
 

@@ -35,3 +35,6 @@ On GitHub Pages: Settings → Pages → Deploy from branch `main`, `/` (root).
 ## Graph and custom data
 - Flow graph: layers (closed-class connectors / noun+verb / modifiers), source and target filters, compatible/strained filter, rank badges by pool size, raw out-links or documented pairs, "Arrange layers by rank", and hover/click on nodes and edges for pairs and reasons.
 - Export/import documented pairs as JSON or CSV (`source_class,target_class,word_a,word_b,status,note`); imports are validated against the 9 classes and the strain reasons.
+
+## Layout
+Five tabs: Overview (pool ladder, class capacity), Channel Matrix, Flow Graph (ranking, layers, filters, detail panel), Word Explorer (search, members, documented vs possible per channel) and Data (assumptions, reason definitions, import/export). A selection bar and jump buttons carry the selected channel or word across tabs; the active tab is kept in the URL hash.
