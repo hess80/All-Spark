@@ -98,6 +98,7 @@ export const CHANNEL_META = {
 };
 
 export const EXTRA_PAIRS = {
+  'verb>noun': [['have', 'time', 'ok', 'main verb "have": possession or experience'], ['have', 'idea', 'collocation', 'the idiom is "have an idea" with an article; see also auxiliary "have" + participle']],
   'determiner>determiner': [['all', 'the', 'ok', 'predeterminer + article'], ['both', 'my', 'ok', 'predeterminer + possessive'], ['the', 'a', 'grammar', 'articles do not stack'], ['a', 'my', 'grammar', 'two determiners cannot fill the same slot']],
   'determiner>pronoun': [['this', 'one', 'ok', 'demonstrative + substitute "one"'], ['the', 'others', 'ok', 'article + pronoun "others"'], ['the', 'she', 'grammar', 'personal pronouns cannot take a determiner'], ['a', 'you', 'grammar', 'personal pronouns cannot take a determiner']],
   'determiner>verb': [['the', 'arrives', 'grammar', 'a determiner needs a nominal head'], ['my', 'rises', 'grammar', 'a determiner cannot be followed by a finite verb']],

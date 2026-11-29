@@ -38,3 +38,6 @@ On GitHub Pages: Settings → Pages → Deploy from branch `main`, `/` (root).
 
 ## Layout
 Five tabs: Overview (pool ladder, class capacity), Channel Matrix, Flow Graph (ranking, layers, filters, detail panel), Word Explorer (search, members, documented vs possible per channel) and Data (assumptions, reason definitions, import/export). A selection bar and jump buttons carry the selected channel or word across tabs; the active tab is kept in the URL hash.
+
+## Import status values
+`ok` = compatible ✓. Strained ✗ reasons: `grammar`, `selectional`, `collocation`, `semantic`, `context`, `derivation`, `order`. The header badge shows Curated sample or Custom import; the Data tab shows a summary (loaded, skipped, classes affected) after each import. `to` is a particle in traditional grammar and is grouped with auxiliaries here because no particle class is modelled.

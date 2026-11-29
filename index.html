@@ -7,7 +7,7 @@
   <title>All Spark — m words, n classes, knowledge connections</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="src/styles.css?v=6" />
+  <link rel="stylesheet" href="src/styles.css?v=7" />
 </head>
 <body class="min-h-screen text-slate-100">
   <header class="border-b border-slate-800/90 bg-[#0d1322]/95 backdrop-blur sticky top-0 z-30">
@@ -15,6 +15,7 @@
       <h1 class="text-base sm:text-lg font-bold text-white">All Spark <span class="hidden md:inline text-slate-400 font-normal text-sm">— m words · n classes · knowledge connections</span></h1>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-400">N <b id="hdr-n" class="font-mono-num text-white"></b></span>
+        <span id="hdr-data" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold"></span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-400">n <b id="hdr-cls" class="font-mono-num text-white"></b></span>
         <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold" for="preset-select">Pool</label>
         <select id="preset-select" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select>
@@ -48,7 +49,8 @@
           <h2 class="text-sm font-bold text-white">Connection matrix (source → target, n × n = 81 channels)</h2>
           <div class="flex gap-2"><button id="btn-matrix-raw" type="button"></button><button id="btn-matrix-doc" type="button"></button></div>
         </div>
-        <p id="matrix-note" class="text-[11px] text-slate-400 mb-3"></p>
+        <p id="matrix-note" class="text-[11px] text-slate-400 mb-2"></p>
+        <div class="flex flex-wrap items-center gap-2 mb-3"><div id="matrix-filter" class="flex flex-wrap gap-1.5"></div><select id="mx-src" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select><span class="text-slate-500">→</span><select id="mx-tgt" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select><span id="matrix-count" class="text-[11px] font-mono-num text-slate-400"></span></div>
         <div class="overflow-x-auto"><div id="matrix" class="grid gap-1.5 min-w-[520px]" style="grid-template-columns: 76px repeat(9, minmax(0, 1fr));"></div></div>
       </section>
       </div>
@@ -103,6 +105,7 @@
       <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
         <h2 class="text-sm font-bold text-white mb-1">Class members</h2>
         <p class="text-[11px] text-slate-400 mb-3">Words per class in the dataset. ◆ = word holds more than one class. Click a word to trace it.</p>
+        <div class="flex flex-wrap items-center gap-2 mb-3"><label for="member-class" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Show class</label><select id="member-class" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select></div>
         <div id="members" class="space-y-3"></div>
       </section>
 
@@ -119,7 +122,7 @@
     <details open class="rounded-2xl bg-[#0d1322] border border-slate-700/80 p-4">
       <summary class="cursor-pointer text-sm font-semibold text-slate-200">Data &amp; assumptions</summary>
       <ul class="mt-3 text-xs text-slate-300 space-y-1.5 list-disc pl-5 leading-relaxed">
-        <li><b>m words, n = 9 classes.</b> Determiner, pronoun, noun, verb, auxiliary/modal, adjective, adverb, preposition, conjunction. The old catch-all "function words" bucket is split because function words are a group of classes, not one class; each has its own slot behaviour (e.g. a determiner introduces a noun, a preposition takes a noun or pronoun, an auxiliary needs a main verb). A word joins a class when it appears in that class's slot of a connection, so one surface form can hold several classes (multi-role, marked ◆): <i>light</i> (noun/adjective/verb), <i>to</i> (preposition/auxiliary), <i>that</i> (determiner/pronoun/conjunction).</li>
+        <li><b>m words, n = 9 classes.</b> Determiner, pronoun, noun, verb, auxiliary/modal, adjective, adverb, preposition, conjunction. The old catch-all "function words" bucket is split because function words are a group of classes, not one class; each has its own slot behaviour (e.g. a determiner introduces a noun, a preposition takes a noun or pronoun, an auxiliary needs a main verb). A word joins a class when it appears in that class's slot of a connection, so one surface form can hold several classes (multi-role, marked ◆): Examples in the loaded data: <span id="multi-examples" class="font-mono-num"></span>. <i>to</i> is shown as preposition and as the infinitive marker, which traditional grammar calls a particle; it is grouped with auxiliaries here because no particle class is modelled.</li>
         <li><b>Connections</b> are directed: <code>source class → target class</code>, n × n = n² = 81 channels (including within-class channels). Each channel lists curated word pairs, marked <span class="text-emerald-300">compatible</span> or <span class="text-rose-300">strained</span> with a reason (grammar, selectional restriction, collocation, semantics, context, derivation, order). Channels between classes that are not normally adjacent (e.g. determiner → verb) document strained pairs only.</li>
         <li><b>Raw capacity</b> is pure counting: N = Σnᵢ, total directed pairs N(N−1), class out-links nᵢ(N−1), channel A→B = nₐ×n_b (nₐ(nₐ−1) within a class). Capacity says what <em>could</em> be paired, not what reads naturally.</li>
         <li><b>Pool sizes are reference assumptions.</b> The 25k/60k/500k/2M pools only drive the raw capacity calculator; their noun/verb/adjective/adverb sizes are illustrative, and the closed-class total (200–2,000 words) is split among determiners, pronouns, prepositions, conjunctions and auxiliaries by assumed shares. The <b>curated example set is hand-made and small, not exhaustive</b>: documented counts are lower bounds, no percentages or scores are invented, and words are surface forms, not lemmas.</li>
@@ -129,6 +132,7 @@
     <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
       <h2 class="text-sm font-bold text-white mb-1">Compatibility and strain reasons</h2>
       <p class="text-[11px] text-slate-400 mb-3">Every documented pair is marked compatible or carries one of these reasons. Channel relation types describe the kind of link a channel represents.</p>
+      <div class="overflow-x-auto mb-3"><table class="w-full text-xs min-w-[460px]"><thead class="text-slate-400"><tr><th class="text-left py-1">UI label</th><th class="text-left">Import <code>status</code> value</th></tr></thead><tbody id="status-map"></tbody></table></div>
       <div id="reason-defs" class="grid sm:grid-cols-2 gap-2 text-xs"></div>
     </section>
     <section class="rounded-2xl bg-[#0d1322] border border-slate-800 p-5">
@@ -140,12 +144,13 @@
         <label class="px-3 py-1.5 rounded-lg text-xs bg-sky-500/20 text-sky-200 border border-sky-400/40 cursor-pointer">Import file<input id="file-import" type="file" accept=".json,.csv,text/csv,application/json" class="hidden" /></label>
         <button id="btn-restore" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300 border border-slate-700">Restore curated set</button>
         <span id="import-msg" class="text-[11px] text-slate-400"></span>
+        <div id="import-summary" class="hidden w-full rounded-lg border border-slate-700 bg-slate-900/60 p-2 text-[11px] space-y-0.5"></div>
       </div>
     </section>
 
 
     </div>
   </main>
-  <script type="module" src="src/main.js?v=6"></script>
+  <script type="module" src="src/main.js?v=7"></script>
 </body>
 </html>

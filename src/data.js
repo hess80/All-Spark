@@ -1,4 +1,4 @@
-import { CHANNEL_META, EXTRA_PAIRS } from './data-extra.js?v=6';
+import { CHANNEL_META, EXTRA_PAIRS } from './data-extra.js?v=7';
 
 // SAMPLE DATASET (hand-curated, illustrative; not extracted from a corpus).
 //
@@ -37,7 +37,7 @@ export const SENSE_NOTES = {
   water: { noun: 'the liquid', verb: 'supply with liquid: water the plants' },
   rose: { verb: 'past of rise: prices rose', noun: 'a flower' },
   so: { adverb: 'to such a degree: so tired, so slowly', conjunction: 'result or purpose: it rained, so we left; so that' },
-  to: { preposition: 'direction or recipient: to them', auxiliary: 'infinitive marker: to help' },
+  to: { preposition: 'direction or recipient: to them', auxiliary: 'infinitive marker: to help (a particle in traditional grammar; grouped with auxiliaries here because no particle class is modelled)' },
   as: { adverb: 'degree: as tall', conjunction: 'as if, as though', preposition: 'role: as a teacher' },
   that: { conjunction: 'complement clause: think that', determiner: 'demonstrative: that dog', pronoun: 'demonstrative or relative: that one' },
   both: { determiner: 'quantifier: both my friends', conjunction: 'correlative with and: both … and' },
