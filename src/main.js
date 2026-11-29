@@ -1,9 +1,9 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=7';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=8';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
   channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes,
   GROUPS, DEFAULT_POSITIONS, RANK_METRICS, rankClasses, exportJSON, exportCSV, parseCustom, loadCustom, IS_CUSTOM
-} from './model.js?v=7';
+} from './model.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {
@@ -787,9 +787,12 @@ selectEl('member-class', [['all', 'All classes'], ...CLASS_ORDER.map((c) => [c, 
 const smap = $('status-map');
 const mrow = (a, b) => { const tr = el('tr', 'border-t border-slate-800'); tr.append(el('td', 'py-1.5', a), el('td', 'font-mono-num', b)); smap.append(tr); };
 mrow('compatible ✓', 'ok');
-for (const [k, t] of Object.entries(MISMATCH_TYPES)) mrow(`strained ✗ — ${t}`, k);
+const UI_REASON = { grammar: 'grammar', selectional: 'selectional restriction', collocation: 'collocation', semantic: 'semantics', context: 'context', derivation: 'derivation', order: 'order' };
+for (const k of Object.keys(MISMATCH_TYPES)) mrow(`strained ✗ — ${UI_REASON[k]}`, k);
 function renderMultiExamples() {
-  $('multi-examples').textContent = DATASET.multiRole.slice(0, 6).map((w) => `${w} (${[...DATASET.words.get(w).classes].map((c) => CLASS_META[c].shortLabel.toLowerCase()).join('/')})`).join(', ');
+  const pref = ['light', 'fast', 'do', 'have', 'to', 'that', 'can'].filter((w) => DATASET.multiRole.includes(w));
+  const list = [...new Set([...pref, ...DATASET.multiRole])].slice(0, 6);
+  $('multi-examples').textContent = !list.length ? 'none in the loaded data' : list.map((w) => `${w} (${[...DATASET.words.get(w).classes].map((c) => CLASS_META[c].shortLabel.toLowerCase()).join('/')})`).join(', ');
 }
 renderMultiExamples();
 renderAll(); renderMembers(); renderCoverage(); renderLayers(); renderFilters(); renderMatrixFilters(); showWord('light'); renderSel(); setTab(location.hash.slice(1));
