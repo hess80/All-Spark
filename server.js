@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT) || 8080;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const allowed = new Set(['/index.html', '/src/main.js', '/src/model.js', '/src/data.js', '/src/styles.css']);
+const allowed = new Set(['/index.html', '/src/main.js', '/src/model.js', '/src/data.js', '/src/data-extra.js', '/src/styles.css']);
 
 http.createServer(async (req, res) => {
   let path = normalize(new URL(req.url, 'http://x').pathname);

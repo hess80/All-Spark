@@ -1,8 +1,9 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=3';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=4';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
-  channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes
-} from './model.js?v=3';
+  channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes,
+  GROUPS, DEFAULT_POSITIONS, RANK_METRICS, rankClasses, exportJSON, exportCSV, parseCustom, loadCustom, IS_CUSTOM
+} from './model.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {
@@ -19,7 +20,11 @@ const state = {
   tgt: 'noun',
   matrixMode: 'raw',
   word: '',
-  layers: Object.fromEntries(CLASS_ORDER.map((c) => [c, true]))
+  layers: Object.fromEntries(CLASS_ORDER.map((c) => [c, true])),
+  srcFilter: 'all',
+  tgtFilter: 'all',
+  status: 'all',
+  rank: 'pool'
 };
 
 const BTN = 'px-3 py-1.5 rounded-lg text-xs font-medium border transition ';
@@ -27,6 +32,7 @@ const ON = BTN + 'bg-sky-500/20 text-sky-200 border-sky-400/40';
 const OFF = BTN + 'bg-slate-800/90 text-slate-300 border-slate-700 hover:border-slate-500';
 const label = (c) => CLASS_META[c].label;
 const stats = () => computeNetworkStats(state.counts);
+const N_CLS = CLASS_ORDER.length;
 const matrixCount = (s, t) => (state.matrixMode === 'raw' ? channelPairCapacity(state.counts, s, t) : channelSample(channelKey(s, t)));
 
 function renderPresets() {
@@ -47,7 +53,7 @@ function renderKpis() {
   const cls = CLASS_ORDER.map((c) => `${CLASS_META[c].shortLabel} ${formatCompact(state.counts[c])}`).join(' · ');
   const items = [
     ['m words in pool (N = Σnᵢ)', formatInt(s.N), cls],
-    ['n classes', String(CLASS_ORDER.length), '5 × 5 = 25 directed channels'],
+    ['n classes', String(CLASS_ORDER.length), `${CLASS_ORDER.length} × ${CLASS_ORDER.length} = ${CLASS_ORDER.length ** 2} directed channels (n²)`],
     ['Directed pairs N(N−1)', formatCompact(s.totalNetworkPairs), formatInt(s.totalNetworkPairs)],
     ['Noun out-links nₙ(N−1)', formatCompact(s.perClass.noun.totalOut), `${s.perClass.noun.share.toFixed(1)}% of all directed pairs`],
     ['Curated example set', `${d.m} words`, `${d.connections.length} documented pairs (${compat} compatible · ${d.connections.length - compat} strained) · ${d.multiRole.length} multi-role`]
@@ -139,20 +145,21 @@ function renderMatrix() {
     ? 'Raw capacity nₐ×n_b for the current class sizes. Click a cell to inspect the connection.'
     : 'Curated example pairs per channel: ✓ compatible, ✗ strained. Click a cell to inspect.';
   const m = $('matrix');
+  m.style.gridTemplateColumns = `76px repeat(${N_CLS}, minmax(0, 1fr))`;
   m.replaceChildren(el('div'));
-  for (const t of CLASS_ORDER) { const h = el('div', 'text-[10px] text-center font-semibold uppercase', CLASS_META[t].shortLabel); h.style.color = CLASS_META[t].color; m.append(h); }
+  for (const t of CLASS_ORDER) { const h = el('div', 'text-[9px] text-center font-semibold uppercase truncate', CLASS_META[t].shortLabel); h.title = label(t); h.style.color = CLASS_META[t].color; m.append(h); }
   for (const s of CLASS_ORDER) {
-    const h = el('div', 'text-[10px] font-semibold uppercase self-center', CLASS_META[s].shortLabel);
+    const h = el('div', 'text-[9px] font-semibold uppercase self-center truncate', CLASS_META[s].shortLabel);
     h.style.color = CLASS_META[s].color;
     m.append(h);
     for (const t of CLASS_ORDER) {
       const v = matrixCount(s, t);
       const sel = s === state.src && t === state.tgt;
-      const cell = el('button', 'rounded-lg border p-2 text-center text-[11px] font-mono-num transition hover:brightness-125 ' + (sel ? 'ring-2 ring-sky-400' : ''));
+      const cell = el('button', 'rounded-md border px-0.5 py-1.5 text-center text-[10px] font-mono-num transition hover:brightness-125 ' + (sel ? 'ring-2 ring-sky-400' : ''));
       cell.type = 'button';
       cell.style.background = CLASS_META[s].bgSoft;
       cell.style.borderColor = CLASS_META[s].borderSoft;
-      cell.textContent = state.matrixMode === 'raw' ? formatCompact(v) : `${v.compatible.length}✓ ${v.strained.length}✗`;
+      cell.textContent = state.matrixMode === 'raw' ? formatCompact(v) : `${v.compatible.length}✓${v.strained.length}✗`;
       cell.title = `${label(s)} → ${label(t)}`;
       cell.addEventListener('click', () => select(s, t));
       m.append(cell);
@@ -209,7 +216,9 @@ function renderInspector() {
   };
   cols.append(mk('Compatible pairs', 'text-emerald-300', compatible), mk('Strained pairs and why', 'text-rose-300', strained));
   const inv = new Set(); [...compatible, ...strained].forEach((c) => { inv.add(c.a); inv.add(c.b); });
-  box.append(h, sub, facts, cols);
+  box.append(h, sub);
+  if (ch.licensed === false) box.append(el('div', 'text-[11px] text-amber-300 mt-1', 'These classes are not normally adjacent, so this channel documents strained pairs only.'));
+  box.append(facts, cols);
   box.append(el('div', 'text-[11px] text-slate-500 mt-3', `Same raw capacity treats every pair alike; the lists above are the curated part of this channel (${inv.size} distinct words).`));
 }
 
@@ -219,7 +228,7 @@ function showWord(w, scroll) {
   const box = $('word-detail');
   box.replaceChildren();
   const info = DATASET.words.get(w.toLowerCase().trim());
-  if (!info) { if (w) box.append(el('div', 'text-slate-500', 'Not in the sample dataset.')); return; }
+  if (!info) { if (w) box.append(el('div', 'text-slate-500', (IS_CUSTOM ? 'Not in the loaded data.' : 'Not in the sample dataset.'))); return; }
   const head = el('div', 'flex flex-wrap items-center gap-2 mb-2');
   head.append(el('span', 'text-base font-bold text-white', info.word));
   for (const c of CLASS_ORDER) if (info.classes.has(c)) {
@@ -284,12 +293,11 @@ function renderCoverage() {
 // ---------- Graph ----------
 const canvas = $('graph');
 const ctx = canvas.getContext('2d');
-const POS = {
-  stopword: { x: 0.17, y: 0.26 }, noun: { x: 0.5, y: 0.22 }, verb: { x: 0.82, y: 0.36 },
-  adjective: { x: 0.72, y: 0.78 }, adverb: { x: 0.28, y: 0.76 }
-};
+const POS = DEFAULT_POSITIONS;
 const graphNodes = Object.fromEntries(CLASS_ORDER.map((c) => [c, { nx: POS[c].x, ny: POS[c].y, px: 0, py: 0, r: 30 }]));
 let dragging = null, moved = false, pickSource = true, pulsePhase = 0, pulses = true;
+let hoverEdge = null, hoverNode = null, edgeGeom = [];
+const tip = $('graph-tip');
 
 function resizeCanvas() {
   const rect = canvas.parentElement.getBoundingClientRect();
@@ -394,11 +402,12 @@ function drawCurvedDirectedEdge(x1, y1, x2, y2, r1, r2, o) {
     ctx.fillText(o.label, lx, ly);
   }
   ctx.restore();
+  return { sx, sy, cx, cy, ex, ey };
 }
 
 function edgeLabel(key) {
   const { compatible, strained } = channelSample(key);
-  const ex = compatible[0];
+  const ex = state.status === 'bad' && strained.length ? strained[0] : compatible[0];
   return `${ex ? `${ex.a} → ${ex.b}` : 'no example'} · ${compatible.length}✓ ${strained.length}✗`;
 }
 
@@ -411,26 +420,34 @@ function drawGraph() {
   for (let gy = 0; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
 
   const st = stats();
+  const ranks = rankClasses(state.rank, state.counts);
   for (const c of CLASS_ORDER) {
     const n = graphNodes[c];
-    n.r = 24 + Math.max(0, Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(400010))) * 18;
+    n.r = 22 + Math.max(0, Math.min(1, Math.log10(state.counts[c] + 10) / Math.log10(2400010))) * 16;
     n.px = n.nx * w; n.py = n.ny * h;
   }
 
   const focusedKey = channelKey(state.src, state.tgt);
   let idx = 0;
+  edgeGeom = [];
   for (const s of CLASS_ORDER) {
-    if (!state.layers[s]) continue;
+    if (!state.layers[s] || (state.srcFilter !== 'all' && state.srcFilter !== s)) continue;
     for (const t of CLASS_ORDER) {
-      if (!state.layers[t] || s === t) continue;
+      if (!state.layers[t] || s === t || (state.tgtFilter !== 'all' && state.tgtFilter !== t)) continue;
       const key = channelKey(s, t);
+      const smp = channelSample(key);
+      if ((state.status === 'ok' && !smp.compatible.length) || (state.status === 'bad' && !smp.strained.length)) continue;
       const isFocused = key === focusedKey;
+      const isHover = hoverEdge === key;
       const touches = s === state.src || t === state.tgt;
-      let o = { strokeColor: 'rgba(100, 116, 139, 0.22)', lineWidth: 1.1, pulseAlpha: 0.25, pulseColor: CLASS_META[s].color, label: null };
+      const tint = state.status === 'ok' ? '52, 211, 153' : state.status === 'bad' ? '251, 113, 133' : '100, 116, 139';
+      let o = { strokeColor: `rgba(${tint}, ${state.status === 'all' ? 0.22 : 0.4})`, lineWidth: 1.1, pulseAlpha: 0.25, pulseColor: CLASS_META[s].color, label: null };
+      if (touches) o = { ...o, strokeColor: state.status === 'all' ? 'rgba(148, 163, 184, 0.45)' : `rgba(${tint}, 0.7)`, lineWidth: 1.6, pulseAlpha: 0.5 };
+      if (isHover) o = { ...o, strokeColor: '#fbbf24', lineWidth: 2.6, pulseAlpha: 0.8 };
       if (isFocused) o = { strokeColor: '#38bdf8', lineWidth: 3, pulseAlpha: 0.95, pulseColor: '#7dd3fc', label: edgeLabel(key) };
-      else if (touches) o = { ...o, strokeColor: 'rgba(148, 163, 184, 0.45)', lineWidth: 1.6, pulseAlpha: 0.5 };
-      drawCurvedDirectedEdge(graphNodes[s].px, graphNodes[s].py, graphNodes[t].px, graphNodes[t].py, graphNodes[s].r, graphNodes[t].r,
+      const g = drawCurvedDirectedEdge(graphNodes[s].px, graphNodes[s].py, graphNodes[t].px, graphNodes[t].py, graphNodes[s].r, graphNodes[t].r,
         { ...o, curveDir: CLASS_ORDER.indexOf(s) < CLASS_ORDER.indexOf(t) ? 1 : -1, phaseOffset: (idx * 0.13) % 1, isFocused });
+      edgeGeom.push({ key, s, t, ...g });
       idx++;
     }
   }
@@ -453,6 +470,7 @@ function drawGraph() {
     const focus = c === state.src || c === state.tgt;
     ctx.save();
     ctx.globalAlpha = active ? 1 : 0.35;
+    if (active && c === hoverNode) { ctx.beginPath(); ctx.arc(n.px, n.py, n.r + 4, 0, Math.PI * 2); ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.5; ctx.stroke(); }
     if (active && focus) { ctx.beginPath(); ctx.arc(n.px, n.py, n.r + 7, 0, Math.PI * 2); ctx.fillStyle = meta.bgSoft; ctx.fill(); }
     ctx.beginPath(); ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2);
     ctx.fillStyle = '#0f172a'; ctx.fill();
@@ -464,6 +482,11 @@ function drawGraph() {
     ctx.fillText(formatCompact(state.counts[c]), n.px, n.py + 8);
     ctx.fillStyle = '#94a3b8'; ctx.font = '500 10px "JetBrains Mono", monospace';
     ctx.fillText(`out: ${formatCompact(st.perClass[c].totalOut)}`, n.px, n.py + n.r + 13);
+    const bx = n.px + n.r * 0.75, by = n.py - n.r * 0.75;
+    ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fillStyle = '#1e293b'; ctx.fill();
+    ctx.strokeStyle = meta.color; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '700 9px "JetBrains Mono", monospace';
+    ctx.fillText('#' + ranks[c], bx, by);
     ctx.restore();
   }
 
@@ -472,11 +495,85 @@ function drawGraph() {
   if (pulses) pulsePhase = (pulsePhase + 0.0055) % 1;
 }
 
+// ---------- Hover / click on edges and nodes ----------
+function nodeAt(p) {
+  for (const c of CLASS_ORDER) {
+    const n = graphNodes[c];
+    if (state.layers[c] && Math.hypot(p.x - n.px, p.y - n.py) <= n.r + 4) return c;
+  }
+  return null;
+}
+
+function edgeAt(p) {
+  let best = null, bestD = 9;
+  for (const g of edgeGeom) {
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20, it = 1 - t;
+      const x = it * it * g.sx + 2 * it * t * g.cx + t * t * g.ex, y = it * it * g.sy + 2 * it * t * g.cy + t * t * g.ey;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bestD) { bestD = d; best = g.key; }
+    }
+  }
+  return best;
+}
+
+function tipPair(c) {
+  const r = el('div', 'flex gap-1 ' + (c.compatible ? 'text-emerald-300' : 'text-rose-300'));
+  r.append(el('span', 'font-semibold shrink-0', `${c.a} → ${c.b} ${c.compatible ? '✓' : '✗'}`), el('span', 'text-slate-400', (c.compatible ? '' : `${MISMATCH_TYPES[c.mismatch]}: `) + c.note));
+  return r;
+}
+
+function showTip(p) {
+  tip.replaceChildren();
+  if (hoverNode) {
+    const c = hoverNode, st = stats().perClass[c];
+    const out = DATASET.connections.filter((x) => x.src === c), inn = DATASET.connections.filter((x) => x.tgt === c);
+    tip.append(el('div', 'font-bold text-white', label(c)), el('div', 'text-slate-400', CLASS_META[c].roleNote),
+      el('div', 'text-slate-300 font-mono-num mt-1', `nᵢ ${formatInt(state.counts[c])} · out ${formatCompact(st.totalOut)} · rank #${rankClasses(state.rank, state.counts)[c]} by ${RANK_METRICS[state.rank]}`),
+      el('div', 'text-slate-300 font-mono-num', `documented: ${out.length} out · ${inn.length} in · ${DATASET.counts[c]} words in data`));
+  } else if (hoverEdge) {
+    const ch = CHANNELS[hoverEdge], [s, t] = hoverEdge.split('_to_'), { compatible, strained } = channelSample(hoverEdge);
+    tip.append(el('div', 'font-bold text-white', `${label(s)} → ${label(t)}`), el('div', 'text-slate-400', `${RELATIONS[ch.relation]} · ${ch.meaning}`),
+      el('div', 'text-slate-300 font-mono-num my-1', `raw ${formatInt(channelPairCapacity(state.counts, s, t))} · documented ${compatible.length}✓ ${strained.length}✗`));
+    const shown = state.status === 'bad' ? [...strained.slice(0, 4)] : state.status === 'ok' ? compatible.slice(0, 4) : [...compatible.slice(0, 2), ...strained.slice(0, 2)];
+    shown.forEach((c) => tip.append(tipPair(c)));
+    tip.append(el('div', 'text-[10px] text-slate-500 mt-1', 'Click to open in the inspector'));
+  } else { tip.classList.add('hidden'); return; }
+  tip.classList.remove('hidden');
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  tip.style.left = Math.min(p.x + 14, Math.max(0, w - tip.offsetWidth - 6)) + 'px';
+  tip.style.top = Math.min(p.y + 14, Math.max(0, h - tip.offsetHeight - 6)) + 'px';
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  if (dragging) { tip.classList.add('hidden'); return; }
+  const p = pointer(e);
+  hoverNode = nodeAt(p);
+  hoverEdge = hoverNode ? null : edgeAt(p);
+  canvas.style.cursor = hoverNode || hoverEdge ? 'pointer' : 'default';
+  showTip(p);
+});
+canvas.addEventListener('mouseleave', () => { hoverNode = null; hoverEdge = null; tip.classList.add('hidden'); });
+canvas.addEventListener('click', (e) => {
+  const p = pointer(e);
+  if (nodeAt(p)) return;
+  const k = edgeAt(p);
+  if (k) { const [a, b] = k.split('_to_'); select(a, b); }
+});
+
 function loop() { drawGraph(); requestAnimationFrame(loop); }
 
 function renderLayers() {
   const box = $('layer-toggles');
   box.replaceChildren();
+  for (const g of GROUPS) {
+    const all = g.classes.every((c) => state.layers[c]);
+    const b = el('button', (all ? ON : OFF) + ' !px-2 !py-1', g.label);
+    b.type = 'button';
+    b.addEventListener('click', () => { g.classes.forEach((c) => { state.layers[c] = !all; }); renderLayers(); });
+    box.append(b);
+  }
+  box.append(el('span', 'text-slate-600 px-1', '|'));
   for (const c of CLASS_ORDER) {
     const b = el('button', (state.layers[c] ? ON : OFF) + ' !px-2 !py-1', CLASS_META[c].shortLabel);
     b.type = 'button';
@@ -485,18 +582,97 @@ function renderLayers() {
   }
 }
 
+function selectEl(id, opts, key) {
+  const sel = $(id);
+  sel.replaceChildren();
+  for (const [v, t] of opts) { const o = el('option', '', t); o.value = v; sel.append(o); }
+  sel.value = state[key];
+  sel.addEventListener('change', () => { state[key] = sel.value; renderFilters(); });
+}
+
+function renderFilters() {
+  const bs = $('status-filter');
+  bs.replaceChildren();
+  for (const [v, t] of [['all', 'All channels'], ['ok', 'Has compatible ✓'], ['bad', 'Has strained ✗']]) {
+    const b = el('button', (state.status === v ? ON : OFF) + ' !px-2 !py-1', t);
+    b.type = 'button';
+    b.addEventListener('click', () => { state.status = v; renderFilters(); });
+    bs.append(b);
+  }
+  const rb = $('rank-metric');
+  rb.replaceChildren();
+  for (const [v, t] of Object.entries(RANK_METRICS)) {
+    const b = el('button', (state.rank === v ? ON : OFF) + ' !px-2 !py-1', t);
+    b.type = 'button';
+    b.addEventListener('click', () => { state.rank = v; renderFilters(); });
+    rb.append(b);
+  }
+}
+
+// Layer rows: connectors on top, core in the middle, modifiers below; x-order follows the chosen rank.
+function layoutByRank() {
+  const ranks = rankClasses(state.rank, state.counts);
+  const rows = [0.14, 0.48, 0.84];
+  GROUPS.forEach((g, i) => {
+    const ordered = [...g.classes].sort((a, b) => ranks[a] - ranks[b]);
+    ordered.forEach((c, j) => { graphNodes[c].nx = (j + 1) / (ordered.length + 1) * 0.92 + 0.04; graphNodes[c].ny = rows[i]; });
+  });
+}
+
+// ---------- Custom data ----------
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function refreshData() {
+  state.word = '';
+  renderAll(); renderMembers(); renderCoverage(); showWord('');
+  const dl = $('word-list');
+  dl.replaceChildren();
+  [...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
+}
+
 function renderDerived() { renderKpis(); renderTable(); renderLadder(); renderMatrix(); renderInspector(); }
 function renderAll() { renderPresets(); renderControls(); renderDerived(); }
 
 $('btn-matrix-raw').addEventListener('click', () => { state.matrixMode = 'raw'; renderMatrix(); });
 $('btn-matrix-doc').addEventListener('click', () => { state.matrixMode = 'doc'; renderMatrix(); });
 $('btn-pulse').addEventListener('click', (e) => { pulses = !pulses; e.target.textContent = 'Flow pulses: ' + (pulses ? 'ON' : 'OFF'); });
+selectEl('filter-src', [['all', 'Any source'], ...CLASS_ORDER.map((c) => [c, label(c)])], 'srcFilter');
+selectEl('filter-tgt', [['all', 'Any target'], ...CLASS_ORDER.map((c) => [c, label(c)])], 'tgtFilter');
+$('btn-clear-filters').addEventListener('click', () => {
+  Object.assign(state, { srcFilter: 'all', tgtFilter: 'all', status: 'all' });
+  CLASS_ORDER.forEach((c) => { state.layers[c] = true; });
+  $('filter-src').value = 'all'; $('filter-tgt').value = 'all'; renderFilters(); renderLayers();
+});
+$('btn-rank-layout').addEventListener('click', layoutByRank);
+$('btn-export-json').addEventListener('click', () => download('all-spark-connections.json', exportJSON(), 'application/json'));
+$('btn-export-csv').addEventListener('click', () => download('all-spark-connections.csv', exportCSV(), 'text/csv'));
+$('btn-restore').addEventListener('click', () => location.reload());
+$('file-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const { rows, errors } = parseCustom(await f.text());
+  const msg = $('import-msg');
+  if (!rows.length) { msg.textContent = errors.slice(0, 3).join(' · '); msg.className = 'text-[11px] text-rose-300'; return; }
+  loadCustom(rows);
+  state.preset = 'sample'; state.counts = { ...PRESETS.sample.counts };
+  refreshData();
+  msg.textContent = `Loaded ${rows.length} pairs from ${f.name} (${DATASET.m} words)` + (errors.length ? `; skipped ${errors.length}: ${errors.slice(0, 2).join(' · ')}` : '');
+  msg.className = 'text-[11px] ' + (errors.length ? 'text-amber-300' : 'text-emerald-300');
+  $('btn-restore').classList.remove('hidden');
+  e.target.value = '';
+});
 $('btn-reset-graph').addEventListener('click', () => { for (const c of CLASS_ORDER) { graphNodes[c].nx = POS[c].x; graphNodes[c].ny = POS[c].y; } });
 $('word-search').addEventListener('input', (e) => showWord(e.target.value));
 const dl = $('word-list');
 [...DATASET.words.keys()].sort().forEach((w) => { const o = document.createElement('option'); o.value = w; dl.append(o); });
 window.addEventListener('resize', resizeCanvas);
 
-renderAll(); renderMembers(); renderCoverage(); renderLayers(); showWord('light');
+renderAll(); renderMembers(); renderCoverage(); renderLayers(); renderFilters(); showWord('light');
 resizeCanvas();
 requestAnimationFrame(loop);

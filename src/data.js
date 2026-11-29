@@ -1,3 +1,5 @@
+import { CHANNEL_META, EXTRA_PAIRS } from './data-extra.js?v=4';
+
 // SAMPLE DATASET (hand-curated, illustrative; not extracted from a corpus).
 //
 // Structure
@@ -34,7 +36,14 @@ export const SENSE_NOTES = {
   fast: { adjective: 'quick: a fast car', adverb: 'quickly: drives fast' },
   water: { noun: 'the liquid', verb: 'supply with liquid: water the plants' },
   rose: { verb: 'past of rise: prices rose', noun: 'a flower' },
-  so: { stopword: 'degree/result marker: so tired', adverb: 'to such a degree: so slowly' },
+  so: { adverb: 'to such a degree: so tired, so slowly', conjunction: 'result or purpose: it rained, so we left; so that' },
+  to: { preposition: 'direction or recipient: to them', auxiliary: 'infinitive marker: to help' },
+  as: { adverb: 'degree: as tall', conjunction: 'as if, as though', preposition: 'role: as a teacher' },
+  that: { conjunction: 'complement clause: think that', determiner: 'demonstrative: that dog', pronoun: 'demonstrative or relative: that one' },
+  both: { determiner: 'quantifier: both my friends', conjunction: 'correlative with and: both … and' },
+  have: { auxiliary: 'perfect marker: have been', verb: 'possess: have a car' },
+  one: { pronoun: 'substitute word: the red one', noun: 'the number' },
+  her: { pronoun: 'object case: help her', determiner: 'possessive: her book' },
   well: { adverb: 'in a good way: plays well', adjective: 'healthy: feels well', noun: 'a water source' },
   only: { adverb: 'focus: only experts' },
   clear: { adjective: 'unobstructed / plain', verb: 'remove obstacles: clear the road' },
@@ -43,7 +52,7 @@ export const SENSE_NOTES = {
 
 const R = { g: 'grammatical', c: 'collocation', d: 'derivational' };
 
-export const CHANNELS = {
+const LEGACY = {
   stopword_to_stopword: { relation: R.g, meaning: 'Function words chain into fixed frames (phrasal prepositions, conjunction pairs).', pairs: [
     ['out', 'of', 'ok', 'phrasal preposition'], ['because', 'of', 'ok', 'complex preposition'], ['as', 'if', 'ok', 'conjunction pair'],
     ['the', 'of', 'grammar', 'a determiner needs a noun phrase, not a preposition'], ['of', 'to', 'grammar', 'two prepositions in a row only occur in fixed frames']] },
@@ -124,3 +133,64 @@ export const CHANNELS = {
     ['very', 'quickly', 'ok', 'degree + manner'], ['quite', 'often', 'ok', 'degree + frequency'], ['so', 'slowly', 'ok', 'degree + manner'],
     ['quickly', 'very', 'order', 'the degree adverb goes first'], ['almost', 'maybe', 'semantic', '"maybe" is not gradable']] }
 };
+
+// ---------------------------------------------------------------------------
+// Class taxonomy (n = 9). The original single "function words" bucket is split
+// into determiner, preposition, conjunction and auxiliary, and pronouns are
+// modelled separately. LEGACY pairs written against the 5-class bucket are
+// re-assigned to the specific class by word and slot (see FW_CLASS / FW_SLOT).
+// ---------------------------------------------------------------------------
+export const CLASS_IDS = ['determiner', 'pronoun', 'noun', 'verb', 'auxiliary', 'adjective', 'adverb', 'preposition', 'conjunction'];
+
+const FW_CLASS = {
+  the: 'determiner', a: 'determiner', an: 'determiner', my: 'determiner', some: 'determiner',
+  of: 'preposition', for: 'preposition', in: 'preposition', on: 'preposition', after: 'preposition', at: 'preposition', before: 'preposition', to: 'preposition',
+  because: 'conjunction', if: 'conjunction',
+  can: 'auxiliary', will: 'auxiliary', must: 'auxiliary',
+  as: 'adverb', so: 'adverb', how: 'adverb', up: 'adverb', out: 'adverb'
+};
+// Slot-specific readings of ambiguous words: "to" before a verb is the infinitive marker,
+// "as ... if" is a conjunction pair.
+const FW_SLOT = { 'to@verb': 'auxiliary', 'as@if': 'conjunction' };
+
+function resolve(word, other, otherClass) {
+  return FW_SLOT[`${word}@${other}`] || FW_SLOT[`${word}@${otherClass}`] || FW_CLASS[word];
+}
+
+function reclassify(legacy) {
+  const out = {};
+  const add = (s, t, pair, meaning) => {
+    const k = `${s}_to_${t}`;
+    (out[k] ??= []).push(pair);
+  };
+  for (const [key, ch] of Object.entries(legacy)) {
+    const [s, t] = key.split('_to_');
+    for (const p of ch.pairs) {
+      const [a, b] = p;
+      const sc = s === 'stopword' ? resolve(a, b, t) : s;
+      const tc = t === 'stopword' ? resolve(b, a, s) : t;
+      add(sc, tc, p);
+    }
+  }
+  return out;
+}
+
+export const LEGACY_SPLIT = reclassify(LEGACY);
+
+function buildChannels() {
+  const out = {};
+  for (const s of CLASS_IDS) for (const t of CLASS_IDS) {
+    const k = `${s}_to_${t}`;
+    const [relation, meaning, licensed = true] = CHANNEL_META[`${s}>${t}`];
+    const seen = new Set();
+    const pairs = [...(LEGACY_SPLIT[k] || []), ...(EXTRA_PAIRS[`${s}>${t}`] || [])].filter((p) => {
+      const id = p[0] + '>' + p[1];
+      return seen.has(id) ? false : (seen.add(id), true);
+    });
+    out[k] = { relation, meaning, licensed, pairs };
+  }
+  return out;
+}
+
+// 9 classes x 9 classes = 81 directed channels.
+export const CHANNELS = buildChannels();

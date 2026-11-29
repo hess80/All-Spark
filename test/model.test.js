@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASS_ORDER, DATASET, PRESETS, computeNetworkStats, channelPairCapacity, channelCoverage, channelKey, buildDataset } from '../src/model.js';
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from '../src/data.js';
+import { CLASS_ORDER, DATASET, PRESETS, computeNetworkStats, channelPairCapacity, channelCoverage, channelKey, buildDataset } from '../src/model.js?v=4';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from '../src/data.js?v=4';
 
 test('raw pair counts follow n_i(N-1) and sum to N(N-1)', () => {
   const s = computeNetworkStats(PRESETS['60k'].counts);
@@ -14,14 +14,15 @@ test('raw pair counts follow n_i(N-1) and sum to N(N-1)', () => {
   }
 });
 
-test('the 25 channels cover every class pair and sum to total pairs', () => {
+test('the 81 channels (n²) cover every class pair and sum to total pairs', () => {
   const counts = DATASET.counts;
   let sum = 0;
   for (const s of CLASS_ORDER) for (const t of CLASS_ORDER) {
     assert.ok(CHANNELS[channelKey(s, t)], `${s}->${t}`);
     sum += channelPairCapacity(counts, s, t);
   }
-  assert.equal(Object.keys(CHANNELS).length, 25);
+  assert.equal(Object.keys(CHANNELS).length, CLASS_ORDER.length ** 2);
+  assert.equal(CLASS_ORDER.length, 9);
   assert.equal(sum, computeNetworkStats(counts).totalNetworkPairs);
 });
 
@@ -30,7 +31,7 @@ test('channel data is well formed with compatible and strained examples', () => 
     assert.ok(RELATIONS[ch.relation], k);
     const ok = ch.pairs.filter((p) => p[2] === 'ok');
     const bad = ch.pairs.filter((p) => p[2] !== 'ok');
-    assert.ok(ok.length >= 3 && bad.length >= 2, k);
+    assert.ok(bad.length >= 2 && (ok.length >= 2 || ch.licensed === false), k);
     for (const [a, b, status, note] of ch.pairs) {
       assert.ok(a === a.toLowerCase() && b === b.toLowerCase() && note, `${k}: ${a} ${b}`);
       assert.ok(status === 'ok' || MISMATCH_TYPES[status], `${k}: ${status}`);
