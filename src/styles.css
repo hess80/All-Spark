@@ -100,3 +100,8 @@ main section { min-width: 0; }
   input[type="range"].spark-slider::-webkit-slider-thumb { border-color: #fff; }
   .graph-stage { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); }
 }
+
+.as-logo { font-weight: 800; letter-spacing: 0.02em; font-size: 1.35rem; line-height: 1; display: inline-flex; align-items: center; white-space: nowrap; }
+.as-spark { height: 1.3em; width: auto; margin: 0 0.02em; }
+.as-dot { fill: #0d1322; }
+@media (prefers-color-scheme: light) { .as-dot { fill: #ffffff; } }

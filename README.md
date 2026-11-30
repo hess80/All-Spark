@@ -41,3 +41,6 @@ Five tabs: Overview (pool ladder, class capacity), Channel Matrix, Flow Graph (r
 
 ## Import status values
 `ok` = compatible ✓. Strained ✗ reasons: `grammar`, `selectional`, `collocation`, `semantic`, `context`, `derivation`, `order`. The header badge shows Curated sample or Custom import; the Data tab shows a summary (loaded, skipped, classes affected) after each import. `to` is a particle in traditional grammar and is grouped with auxiliaries here because no particle class is modelled.
+
+## Branding
+The logo is an inline SVG recreation of the supplied wordmark (orange spark in place of the A), using the theme text colour so it works in light and dark mode; the spark is also the favicon. Each tab opens with a short hero statement.

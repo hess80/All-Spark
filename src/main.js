@@ -1,9 +1,9 @@
-import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=8';
+import { CHANNELS, MISMATCH_TYPES, RELATIONS } from './data.js?v=9';
 import {
   CLASS_ORDER, CLASS_META, DATASET, PRESETS, channelKey, channelSample, channelCoverage,
   channelPairCapacity, computeNetworkStats, formatInt, formatCompact, senseNotes,
   GROUPS, DEFAULT_POSITIONS, RANK_METRICS, rankClasses, exportJSON, exportCSV, parseCustom, loadCustom, IS_CUSTOM
-} from './model.js?v=8';
+} from './model.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => {
@@ -223,6 +223,14 @@ const jumpBtn = (t, fn) => { const b = el('button', 'px-2.5 py-1 rounded-lg text
 
 // ---------- Tabs and shared selection ----------
 const TABS = ['overview', 'matrix', 'graph', 'words', 'data'];
+const HERO = {
+  overview: ['Overview: from words to connections', 'How many words (m) and classes (n) are in the pool, and how directed pairs N(N−1) grow from them. Compare pool sizes and see each class\'s share of capacity.'],
+  matrix: ['Channel Matrix: every class-to-class connection', 'Each cell is one directed channel, source class → target class. Pick a cell to read its relation, compatible ✓ and strained ✗ word pairs, and the reason each fails.'],
+  graph: ['Flow Graph: the class network', 'Classes are nodes and channels are edges. Rank, layer and filter the network, then hover or click a node or edge to inspect its pairs.'],
+  words: ['Word Explorer: trace a word', 'Look up a word to see its classes (◆ = more than one), its incoming and outgoing connections, and how much of each channel is documented versus possible.'],
+  data: ['Data: assumptions, reasons and your own pairs', 'What the sample covers, what each ✓ / ✗ reason means, and how to export or import your own word pairs using the same classes and status values.']
+};
+
 function setTab(id) {
   if (!TABS.includes(id)) id = 'overview';
   state.tab = id;
@@ -232,6 +240,8 @@ function setTab(id) {
     b.className = 'tab-btn shrink-0 px-4 py-2.5 text-sm font-medium border-b-2 transition ' + (on ? 'border-sky-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200');
     b.setAttribute('aria-selected', on);
   });
+  const th = $('tab-hero');
+  th.replaceChildren(el('h2', 'text-base font-bold text-white', HERO[id][0]), el('p', 'text-xs text-slate-400 mt-0.5 max-w-3xl', HERO[id][1]));
   history.replaceState(null, '', '#' + id);
   if (id === 'graph') resizeCanvas();
 }
