@@ -1,4 +1,4 @@
-import { CHANNEL_META, EXTRA_PAIRS } from './data-extra.js?v=9';
+import { CHANNEL_META, EXTRA_PAIRS } from './data-extra.js?v=11';
 
 // SAMPLE DATASET (hand-curated, illustrative; not extracted from a corpus).
 //
